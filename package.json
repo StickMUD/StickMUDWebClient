@@ -9,6 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "patch-package --error-on-fail",
     "interface": "node tools/fetch-interface.mjs",
     "interface:latest": "node tools/fetch-interface.mjs --latest",
     "predev": "npm run interface",
@@ -30,6 +31,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "patch-package": "^8.0.1",
     "typescript": "^5.9.0",
     "vite": "^8.4.6"
   },

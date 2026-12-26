@@ -1,7 +1,6 @@
 import type { BrandConfig, ToolbarItem } from '@mudlet/mudlet-web';
 import interfacePin from '../interface.json';
-import interfaceUrl from './assets/StickMUD.mpackage?url';
-import { Landing } from './Landing';
+import { interfaceUrl } from './interface';
 import './client.css';
 
 const REPO = 'https://github.com/StickMUD/StickMUDWebClient';
@@ -91,6 +90,4 @@ export const brand: BrandConfig = {
                 })),
         ],
     },
-
-    Landing,
 };

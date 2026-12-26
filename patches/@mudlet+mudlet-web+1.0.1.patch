@@ -1,0 +1,41 @@
+diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
+index 5d22bd0..cfa1d6f 100644
+--- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
++++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
+@@ -32023,7 +32023,7 @@ function nM(e) {
+ }
+ function rM(e) {
+ 	let t = {}, n = {};
+-	for (let { key: r, val: i } of nN(ZM(UM(e)))) {
++	for (let { key: r, val: i } of nN(ZM(qtImage(UM(e))))) {
+ 		if (r === "qproperty-alignment") {
+ 			Object.assign(t, sN(i));
+ 			continue;
+@@ -32480,7 +32480,7 @@ function BM(e, t, n, r, i) {
+ }
+ function VM(e, t = !1) {
+ 	let n = [], r = t ? " !important" : "";
+-	for (let { key: t, val: i } of nN(ZM(UM(e)))) {
++	for (let { key: t, val: i } of nN(ZM(qtImage(UM(e))))) {
+ 		if (t === "qproperty-alignment") {
+ 			for (let [e, t] of Object.entries(sN(i))) n.push(`${e.replace(/[A-Z]/g, (e) => "-" + e.toLowerCase())}: ${t}${r}`);
+ 			continue;
+@@ -32533,6 +32533,18 @@ function KM(e) {
+ 	return t;
+ }
+ var qM = /^border-(top|right|bottom|left)$/, JM = /^border-(top|right|bottom|left)-width$/, YM = /^border(-(top|right|bottom|left))?(-(style|color))?$/, XM = /^padding-(top|right|bottom|left)$/;
++// Qt's "image" draws a picture inside the label's contents, centered unless image-position says otherwise, keeping its shape. CSS has no such property.
++function qtImage(e) {
++	let t = e.filter((e) => e.key === "image" && /\burl\(/i.test(e.val)).pop(), n = e.filter((e) => e.key === "image-position").pop();
++	return t ? [
++		...e.filter((e) => e.key !== "image" && e.key !== "image-position"),
++		{ key: "background-image", val: t.val },
++		{ key: "background-size", val: "contain" },
++		{ key: "background-position", val: n ? n.val : "center" },
++		{ key: "background-repeat", val: "no-repeat" },
++		{ key: "background-origin", val: "content-box" }
++	] : e;
++}
+ function ZM(e) {
+ 	let t = -1;
+ 	for (let n = e.length - 1; n >= 0; n--) if (e[n].key === "border-image" && /\burl\(/i.test(e[n].val)) {

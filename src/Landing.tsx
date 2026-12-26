@@ -1,25 +1,35 @@
-import type { FormEvent } from 'react';
-import { setSessionCredentials, useBrandLogin, type LandingProps } from '@mudlet/mudlet-web';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useClientState, type Client } from './bridge';
 import mapUrl from './assets/aelgrand.svg?url';
 import './landing.css';
 
 const SITE = 'https://www.stickmud.com/';
 
-export function Landing({ openProfile, ensureBrandProfile, openSettings }: LandingProps) {
-    const { account, setAccount, password, setPassword, enter } =
-        useBrandLogin({ openProfile, ensureBrandProfile });
+export function Landing() {
+    const client = useClientState();
+    const [name, setName] = useState('');
+    const [password, setPassword] = useState('');
+    // What the player asked for before Mudlet Web had loaded.
+    const [asked, setAsked] = useState<((client: Client) => void) | null>(null);
+
+    useEffect(() => {
+        if (client === 'playing' || client === 'failed') {
+            // This page stays loaded behind the game, and the password must not.
+            setAsked(null);
+            setPassword('');
+        } else if (asked && client !== 'loading') {
+            setAsked(null);
+            asked(client);
+        }
+    }, [asked, client]);
+
+    if (client === 'playing') return null;
+
+    const ask = (action: (client: Client) => void) => setAsked(() => action);
 
     const signIn = (event: FormEvent) => {
         event.preventDefault();
-        enter(true);
-    };
-
-    // With no name to send, the game shows its own first menu: log in, create
-    // a character or visit as a guest, with the other sign-in choices.
-    const openMenu = () => {
-        const profile = ensureBrandProfile();
-        setSessionCredentials(profile, null);
-        openProfile(profile, true);
+        ask(ready => ready.enter({ name, password }));
     };
 
     return (
@@ -32,6 +42,11 @@ export function Landing({ openProfile, ensureBrandProfile, openSettings }: Landi
                     <p>StickMUD, since 1991</p>
                 </header>
 
+                <p className="banner-status" role="status">
+                    {client === 'failed' && 'The game did not load. Check your connection, then load this page again.'}
+                    {client === 'loading' && asked && 'Loading the game…'}
+                </p>
+
                 <form className="banner-form" onSubmit={signIn}>
                     <label htmlFor="character">Character name</label>
                     <input
@@ -41,8 +56,8 @@ export function Landing({ openProfile, ensureBrandProfile, openSettings }: Landi
                         autoCapitalize="none"
                         spellCheck={false}
                         required
-                        value={account}
-                        onChange={event => setAccount(event.target.value)}
+                        value={name}
+                        onChange={event => setName(event.target.value)}
                     />
                     <label htmlFor="password">Password</label>
                     <input
@@ -63,13 +78,13 @@ export function Landing({ openProfile, ensureBrandProfile, openSettings }: Landi
                         Create a character or look around as a guest. You can also sign in
                         with Discord, GitHub, Google or Microsoft.
                     </p>
-                    <button type="button" className="button-menu" onClick={openMenu}>
+                    <button type="button" className="button-menu" onClick={() => ask(ready => ready.enter())}>
                         Show me the choices
                     </button>
                 </section>
 
                 <footer className="banner-foot">
-                    <button type="button" onClick={openSettings}>Settings</button>
+                    <button type="button" onClick={() => ask(ready => ready.openSettings())}>Settings</button>
                     <a href={SITE}>About the game</a>
                 </footer>
             </main>

@@ -70,6 +70,9 @@
 }
 .banner-head p { margin: 0.35rem 0 0; color: var(--dim); }
 
+.banner-status { margin: 0; font-weight: 600; }
+.banner-status:not(:empty) { margin-bottom: 1rem; }
+
 .banner-form { display: flex; flex-direction: column; }
 .banner-form label { margin-bottom: 0.25rem; }
 .banner-form input {
