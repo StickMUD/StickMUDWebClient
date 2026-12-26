@@ -1,0 +1,35 @@
+# Publishes a build of main as a release. The game's server installs the newest
+# release within a few minutes, so running this puts the build live.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build.yml
+
+  # A job of its own, so nothing from npm runs where the token can write.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: client
+          path: dist
+      - run: |
+          tar --owner=0 --group=0 -czf stickmud-play.tgz -C dist .
+          sha256sum stickmud-play.tgz > stickmud-play.tgz.sha256
+      # gh keeps the release a draft until both files are uploaded.
+      - run: gh release create "v$GITHUB_RUN_NUMBER" --target "$GITHUB_SHA" --generate-notes stickmud-play.tgz stickmud-play.tgz.sha256
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
