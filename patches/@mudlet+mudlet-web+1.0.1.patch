@@ -1,5 +1,5 @@
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..c7cce08 100644
+index 5d22bd0..cfa1d6f 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -32023,7 +32023,7 @@ function nM(e) {
@@ -24,14 +24,14 @@ index 5d22bd0..c7cce08 100644
  	return t;
  }
  var qM = /^border-(top|right|bottom|left)$/, JM = /^border-(top|right|bottom|left)-width$/, YM = /^border(-(top|right|bottom|left))?(-(style|color))?$/, XM = /^padding-(top|right|bottom|left)$/;
-+// Qt's "image" draws a picture inside the label's contents, centered, keeping its shape. CSS has no such property.
++// Qt's "image" draws a picture inside the label's contents, centered unless image-position says otherwise, keeping its shape. CSS has no such property.
 +function qtImage(e) {
-+	let t = e.filter((e) => e.key === "image" && /\burl\(/i.test(e.val)).pop();
++	let t = e.filter((e) => e.key === "image" && /\burl\(/i.test(e.val)).pop(), n = e.filter((e) => e.key === "image-position").pop();
 +	return t ? [
-+		...e.filter((e) => e.key !== "image"),
++		...e.filter((e) => e.key !== "image" && e.key !== "image-position"),
 +		{ key: "background-image", val: t.val },
 +		{ key: "background-size", val: "contain" },
-+		{ key: "background-position", val: "center" },
++		{ key: "background-position", val: n ? n.val : "center" },
 +		{ key: "background-repeat", val: "no-repeat" },
 +		{ key: "background-origin", val: "content-box" }
 +	] : e;

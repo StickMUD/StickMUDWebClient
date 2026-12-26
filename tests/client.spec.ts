@@ -54,9 +54,13 @@ test('a picture set with a Qt image style shows on its label', async ({ page }) 
     const picture = page.waitForResponse(response => /__vfs\/.*\/icons\/bad\.svg$/.test(response.url()));
     const input = page.getByPlaceholder('Enter command…').first();
     await input.fill('lua createLabel("shown", 10, 10, 40, 40, 1); setLabelStyleSheet("shown", '
-        + '"border: none; image: url(" .. getMudletHomeDir() .. "/StickMUD/icons/bad.svg);")');
+        + '"border: none; image: url(" .. getMudletHomeDir() .. "/StickMUD/icons/bad.svg); image-position: left center;")');
     await input.press('Enter');
     expect((await picture).status()).toBe(200);
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')]
+        .map(element => getComputedStyle(element))
+        .filter(style => style.backgroundImage.includes('/icons/bad.svg'))
+        .map(style => style.backgroundPosition))).toContain('0% 50%');
 });
 
 test('the sign-in page works before the rest of the client has loaded', async ({ page }) => {
