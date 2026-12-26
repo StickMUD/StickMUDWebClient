@@ -134,6 +134,29 @@ test('going back cancels a sign-in that waits for the client to load', async ({ 
     expect(signIns(game.received)[0].password).toBeUndefined();
 });
 
+// A Mac reports a Control-click as the left button, and opens the link's menu too.
+for (const { platform, runs } of [{ platform: 'MacIntel', runs: false }, { platform: 'Win32', runs: true }]) {
+    test(`a Control-click ${runs ? 'runs' : 'does not run'} a link on ${platform}`, async ({ page }) => {
+        await page.addInitScript(value => {
+            Object.defineProperty(navigator, 'platform', { get: () => value });
+        }, platform);
+        const { dialed } = await fakeGame(page);
+        await page.getByRole('button', { name: 'Show me the choices' }).click();
+        await expect.poll(() => dialed.length).toBe(1);
+        let sent = '';
+        dialed[0].onMessage(message => { sent += message.toString('latin1'); });
+        await expect(page.getByText('Not signed in').first()).toBeVisible();
+        const config = encodeURIComponent(JSON.stringify({ menu: [{ Examine: 'send:examine-it' }] }));
+        const link = (action: string, label: string) => `\x1b]8;;send:${action}?config=${config}\x1b\\${label}\x1b]8;;\x1b\\\r\n`;
+        dialed[0].send(Buffer.from(link('plain-click', 'UpperLink') + link('control-click', 'LowerLink')));
+        await page.getByText('LowerLink').first().click({ modifiers: ['Control'] });
+        // Above the menu, where a Mac has opened it. A plain click still runs a link.
+        await page.getByText('UpperLink').first().click();
+        await expect.poll(() => sent).toContain('plain-click');
+        expect(sent.includes('control-click')).toBe(runs);
+    });
+}
+
 test('a picture set with a Qt image style shows on its label', async ({ page }) => {
     await fakeGame(page);
     await page.getByRole('button', { name: 'Show me the choices' }).click();
