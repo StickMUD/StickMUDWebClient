@@ -2,7 +2,7 @@
 
 The browser client for [Age of Elements](https://www.stickmud.com/), the game also known as StickMUD. It is a branded build of [Mudlet Web](https://github.com/Mudlet/mudlet-web): Mudlet's web client with our name, sign-in page, colors and interface. The browser talks straight to the game's own WebSocket address, with no proxy in between.
 
-The build is a folder of static files. It isn't on the website yet.
+The build is a folder of static files. It runs at https://play.stickmud.com/.
 
 ## Run it
 
@@ -29,9 +29,12 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | File | What it holds |
 | --- | --- |
 | `src/brand.ts` | The name, colors, toolbar and bundled packages |
+| `src/main.tsx` | The start: the sign-in page first, Mudlet Web behind it |
 | `src/Landing.tsx`, `src/landing.css` | The sign-in page |
+| `src/app.tsx`, `src/bridge.ts` | Mudlet Web, and how the sign-in page reaches it |
 | `src/client.css` | Small changes to Mudlet Web's own look |
 | `.env`, `.env.development`, `.env.staging` | The game addresses |
+| `patches/` | Fixes to Mudlet Web that aren't in a release yet |
 | `interface.json` | The version and hash of the interface package the build carries |
 
 ## The interface package
@@ -49,13 +52,21 @@ Commit the changed `interface.json`. Players get the new interface the next time
 
 The client declines the game's own offer of the interface (`allowMudPackageInstall: false`). Accepting it would remove the bundled copy and download it again through a public proxy.
 
+## Loading
+
+The sign-in page is a small script of its own, so it shows at once. Mudlet Web is about 25 times larger and downloads behind it, followed by the interface package. A player who signs in before that has finished sees "Loading the game…". Keep imports of `@mudlet/mudlet-web` out of `main.tsx` and `Landing.tsx`, or the sign-in page waits for all of it again.
+
+## Fixes to Mudlet Web
+
+`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). There is one: Mudlet Web 1.0.1 ignores Qt's `image` style, which our interface uses for its icons and portraits. Report such faults to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and delete the patch when a release has the fix.
+
 ## Updating Mudlet Web
 
 Change the version of `@mudlet/mudlet-web` in `package.json`, then install, build and test. The `overrides` there match what Mudlet Web itself is built with. Five keep npm from installing two copies of `@zenfs/core`, which leaves the page black. `dompurify` moves past a known security hole. Compare them with Mudlet Web's `yarn.lock` for the new version.
 
 ## Hosting
 
-Copy `dist/` to any folder of an HTTPS site. Every address in the build is relative, so the folder's name doesn't matter. The game's relay must accept the site's origin.
+Copy `dist/` to any folder of an HTTPS site. Every address in the build is relative, so the folder's name doesn't matter. The game's relay must accept the site's origin. The web server must compress `.js`, `.css`, `.svg` and `.wasm` files, which cuts the download to about a third.
 
 ## Passwords
 

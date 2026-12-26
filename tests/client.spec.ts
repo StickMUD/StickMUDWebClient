@@ -46,3 +46,35 @@ test('after a dropped connection there is a way back to the sign-in page', async
     await page.getByRole('button', { name: 'Back to sign-in' }).click();
     await expect(page.getByLabel('Character name')).toBeVisible();
 });
+
+test('a picture set with a Qt image style shows on its label', async ({ page }) => {
+    await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    const picture = page.waitForResponse(response => /__vfs\/.*\/icons\/bad\.svg$/.test(response.url()));
+    const input = page.getByPlaceholder('Enter command…').first();
+    await input.fill('lua createLabel("shown", 10, 10, 40, 40, 1); setLabelStyleSheet("shown", '
+        + '"border: none; image: url(" .. getMudletHomeDir() .. "/StickMUD/icons/bad.svg);")');
+    await input.press('Enter');
+    expect((await picture).status()).toBe(200);
+});
+
+test('the sign-in page works before the rest of the client has loaded', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(/\/assets\/app-.*\.js$/, async route => { await held; await route.continue(); });
+    const { dialed } = await fakeGame(page);
+    await page.getByLabel('Character name').fill('tester');
+    await page.getByLabel('Password').fill('a-test-password');
+    await page.getByRole('button', { name: 'Enter the game' }).click();
+    await expect(page.getByRole('status')).toHaveText('Loading the game…');
+    expect(dialed).toEqual([]);
+    release();
+    await expect.poll(() => dialed.length).toBe(1);
+});
+
+test('a client that cannot load says so', async ({ page }) => {
+    await page.route(/\/assets\/app-.*\.js$/, route => route.abort());
+    await fakeGame(page);
+    await expect(page.getByRole('status')).toContainText('The game did not load.');
+});
