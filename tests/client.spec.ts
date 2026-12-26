@@ -47,11 +47,11 @@ test('after a dropped connection there is a way back to the sign-in page', async
     await expect(page.getByLabel('Character name')).toBeVisible();
 });
 
-test('the password is gone when the player comes back to the sign-in page', async ({ page }) => {
+for (const way of ['Enter the game', 'Show me the choices']) test(`the password is gone after "${way}" and closing the profile`, async ({ page }) => {
     const { dialed } = await fakeGame(page);
     await page.getByLabel('Character name').fill('tester');
     await page.getByLabel('Password').fill('a-test-password');
-    await page.getByRole('button', { name: 'Enter the game' }).click();
+    await page.getByRole('button', { name: way }).click();
     await expect.poll(() => dialed.length).toBe(1);
     await expect(page.getByText('Not signed in').first()).toBeVisible();
     // Unlike the "Back to sign-in" button, this doesn't load the page again.
@@ -96,4 +96,8 @@ test('a client that cannot load says so', async ({ page }) => {
     await page.route(/\/assets\/app-.*\.js$/, route => route.abort());
     await fakeGame(page);
     await expect(page.getByRole('status')).toContainText('The game did not load.');
+    await page.getByLabel('Character name').fill('tester');
+    await page.getByLabel('Password').fill('a-test-password');
+    await page.getByRole('button', { name: 'Enter the game' }).click();
+    await expect(page.getByLabel('Password')).toHaveValue('');
 });

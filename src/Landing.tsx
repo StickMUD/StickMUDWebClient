@@ -13,7 +13,11 @@ export function Landing() {
     const [asked, setAsked] = useState<((client: Client) => void) | null>(null);
 
     useEffect(() => {
-        if (asked && typeof client === 'object') {
+        if (client === 'playing' || client === 'failed') {
+            // This page stays loaded behind the game, and the password must not.
+            setAsked(null);
+            setPassword('');
+        } else if (asked && client !== 'loading') {
             setAsked(null);
             asked(client);
         }
@@ -25,11 +29,7 @@ export function Landing() {
 
     const signIn = (event: FormEvent) => {
         event.preventDefault();
-        ask(ready => {
-            ready.enter({ name, password });
-            // This page outlives the game on screen, and the password must not.
-            setPassword('');
-        });
+        ask(ready => ready.enter({ name, password }));
     };
 
     return (
