@@ -78,9 +78,9 @@ export const brand: BrandConfig = {
         buttonBar: stock => [
             ...stock.filter(item =>
                 BUTTONS.includes(item.id) || item.id.startsWith('host:') || item.id.startsWith('lua:')),
-            // Connect repeats the name and password it was given, so a player
-            // who mistyped them needs a way back. Loading the page again is
-            // that way: it forgets both.
+            // Connect repeats the sign-in it was given, so a player who
+            // mistyped a password or changed their mind needs a way back. Loading the page again is
+            // that way: it forgets the sign-in.
             ...stock.filter(item => item.kind === 'split' && item.id === 'connection' && item.label === 'Connect')
                 .map((): ToolbarItem => ({
                     kind: 'button',

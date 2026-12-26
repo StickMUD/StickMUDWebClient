@@ -62,7 +62,7 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 `npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds two changes to Mudlet Web 1.0.1:
 
 - It ignores Qt's `image` style, which our interface uses for its icons and portraits ([reported](https://github.com/Mudlet/mudlet-web/issues/512)).
-- `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in. Its message says "Starting" instead of "Resuming".
+- `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in. The line the client prints then says "Starting" instead of "Resuming".
 
 Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 
@@ -76,7 +76,7 @@ Copy `dist/` to any folder of an HTTPS site. Every address in the build is relat
 
 ## Signing in with a provider
 
-A provider's button connects to the game and sends the provider's id with no password (`Char.Login.Credentials`). The game answers with the address of its own sign-in service, and the client opens it in a new tab, or offers a button when the browser blocks the tab. The game does all the checking, so this page never sees a provider's password or token.
+A provider's button connects to the game and sends the provider's id with no password (`Char.Login.Credentials`). The game answers with the address of its own sign-in service, and the client opens it in a new tab. If the browser blocks the tab, or the answer takes more than a few seconds, the client offers a link instead. The game does all the checking, so this page never sees a provider's password or token.
 
 The list in `src/providers.ts` is written by hand. When a provider is added to the game or removed from it, change the list and publish a new build. A button for a provider the game has switched off leads to the game's own menu.
 
