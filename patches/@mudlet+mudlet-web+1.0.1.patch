@@ -17,7 +17,7 @@ index 917ab6c..9d194fe 100644
       *  profile is created (on first launch, or at first login in `'perLogin'`
       *  mode). The player's later changes in Settings stick: an existing
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..3457e74 100644
+index 5d22bd0..b6463e9 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -14702,7 +14702,7 @@ var Wg = class e {
@@ -25,7 +25,7 @@ index 5d22bd0..3457e74 100644
  					let e = !p.config?.spoiler;
  					e && f.addEventListener("mousedown", (e) => {
 -						e.button === 0 && (e.preventDefault(), !(e.detail >= 2 && e.detail % 2 == 0) && p.onClick(e));
-+						e.button === 0 && !(e.ctrlKey && Rf()) && (e.preventDefault(), !(e.detail >= 2 && e.detail % 2 == 0) && p.onClick(e));
++						e.button === 0 && (e.preventDefault(), !(e.ctrlKey && Rf()) && !(e.detail >= 2 && e.detail % 2 == 0) && p.onClick(e));
  					}), f.addEventListener("click", (t) => {
  						t.preventDefault(), t.stopPropagation(), !(e && t.detail > 0) && p.onClick(t);
  					});

@@ -146,10 +146,14 @@ for (const { platform, runs } of [{ platform: 'MacIntel', runs: false }, { platf
         let sent = '';
         dialed[0].onMessage(message => { sent += message.toString('latin1'); });
         await expect(page.getByText('Not signed in').first()).toBeVisible();
+        const input = page.getByPlaceholder('Enter command…').first();
+        await input.focus();
         const config = encodeURIComponent(JSON.stringify({ menu: [{ Examine: 'send:examine-it' }] }));
         const link = (action: string, label: string) => `\x1b]8;;send:${action}?config=${config}\x1b\\${label}\x1b]8;;\x1b\\\r\n`;
         dialed[0].send(Buffer.from(link('plain-click', 'UpperLink') + link('control-click', 'LowerLink')));
         await page.getByText('LowerLink').first().click({ modifiers: ['Control'] });
+        // If the link took the focus, the player's next Enter would run it.
+        await expect(input).toBeFocused();
         // Above the menu, where a Mac has opened it. A plain click still runs a link.
         await page.getByText('UpperLink').first().click();
         await expect.poll(() => sent).toContain('plain-click');
