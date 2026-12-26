@@ -315,6 +315,9 @@ const show = (page: Page, state: 'hidden' | 'visible') => page.evaluate(value =>
     document.dispatchEvent(new Event('visibilitychange'));
 }, state);
 
+// Longer than the client waits to connect again after a connection that didn't last.
+const RETRY = 6000;
+
 const kept = (page: Page) => page.evaluate(() => sessionStorage.getItem('waiting-sign-in'));
 
 test('a sign-in goes on by itself after a phone drops the connection', async ({ page }) => {
@@ -323,16 +326,17 @@ test('a sign-in goes on by itself after a phone drops the connection', async ({ 
     await dialed[0].close();
     // A hidden page would only lose the next connection too.
     await expect(page.getByRole('button', { name: 'Back to sign-in' })).toBeAttached();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(RETRY);
     expect(dialed).toHaveLength(1);
     await show(page, 'visible');
     const game = await nextConnection(dialed, 2);
     expect(signIns(game.received)[0]).toMatchObject({ account: '', provider: 'discord', resume: 'n.first' });
-    // The code works once.
-    expect(await kept(page)).toBeNull();
+    const until = async () => JSON.parse(await kept(page) ?? '{}').until;
+    const firstUntil = await until();
     // The player isn't done, so the game sends the link again, with a new code.
     game.send(link('n.second'));
     await expect.poll(() => kept(page)).toContain('n.second');
+    expect(await until()).toBe(firstUntil);
     game.send('Char.Login.Result {"success":"true"}');
     await expect.poll(() => kept(page)).toBeNull();
     expect(errors).toEqual([]);
@@ -377,8 +381,52 @@ test('a sign-in the player or the game ended does not go on', async ({ page }) =
         await expect.poll(() => kept(page)).toBeNull();
     }
     await dialed[0].close();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(RETRY);
     expect(dialed).toHaveLength(1);
+});
+
+test('a drop while the player looks on is followed by a new connection', async ({ page }) => {
+    const { dialed } = await waitingAtProvider(page);
+    await dialed[0].close();
+    const game = await nextConnection(dialed, 2);
+    expect(signIns(game.received)[0]).toMatchObject({ provider: 'discord', resume: 'n.first' });
+    // Until the game answers, the code may still be needed: this connection can drop too.
+    await dialed[1].close();
+    await nextConnection(dialed, 3);
+});
+
+test('a connection the player ends stays ended', async ({ page }) => {
+    const { dialed } = await waitingAtProvider(page);
+    await page.getByLabel('Close', { exact: true }).click();
+    await page.getByRole('button', { name: 'Disconnect' }).click();
+    await expect(page.getByRole('button', { name: 'Back to sign-in' })).toBeVisible();
+    await page.waitForTimeout(RETRY);
+    expect(dialed).toHaveLength(1);
+    expect(await kept(page)).toBeNull();
+});
+
+test('a player who only glances at the game keeps the code for later', async ({ page }) => {
+    const { dialed } = await waitingAtProvider(page);
+    await show(page, 'hidden');
+    await show(page, 'visible');
+    await show(page, 'hidden');
+    await page.waitForTimeout(5000);
+    expect(dialed).toHaveLength(1);
+    expect(await kept(page)).toContain('n.first');
+});
+
+test('the tab opened for the provider gets no copy of the code', async ({ page, context }) => {
+    await context.route('https://auth.test/**', route => route.fulfill({ body: 'the provider' }));
+    const { game } = await pressProvider(page, 'Discord');
+    await page.getByPlaceholder('Enter command…').first().click();
+    const opened = context.waitForEvent('page');
+    game.send(link('n.first'));
+    const tab = await opened;
+    await expect.poll(() => kept(page)).toContain('n.first');
+    // From the provider's page, the player opens the client in the same tab.
+    await tab.waitForURL('https://auth.test/start');
+    await tab.goto(new URL('/', page.url()).href);
+    expect(await kept(tab)).toBeNull();
 });
 
 test('going back to the sign-in page drops the waiting sign-in', async ({ page }) => {
