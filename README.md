@@ -70,6 +70,18 @@ Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues),
 
 Change the version of `@mudlet/mudlet-web` in `package.json`, then install, build and test. The `overrides` there match what Mudlet Web itself is built with. Five keep npm from installing two copies of `@zenfs/core`, which leaves the page black. `dompurify` moves past a known security hole. Compare them with Mudlet Web's `yarn.lock` for the new version.
 
+## Publishing
+
+Merging to `main` publishes nothing. To put `main` live, run the Release workflow:
+
+```bash
+gh workflow run release.yml -R StickMUD/StickMUDWebClient
+```
+
+It builds and tests `main`, then publishes the build as a release. The game's server installs the newest release within about five minutes. When a change here needs a change in the game, put the game's change live first.
+
+Anyone who can publish a release can change the page where players type their passwords, so give write access with care.
+
 ## Hosting
 
 Copy `dist/` to any folder of an HTTPS site. Every address in the build is relative, so the folder's name doesn't matter. The game's relay must accept the site's origin. The web server must compress `.js`, `.css`, `.svg` and `.wasm` files, which cuts the download to about a third.
