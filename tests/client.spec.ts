@@ -289,7 +289,7 @@ const link = (resume: string) =>
 
 // Answers the page's next connection, and has the game ask how the player signs in.
 async function nextConnection(dialed: WebSocketRoute[], count: number) {
-    await expect.poll(() => dialed.length, { timeout: 8000 }).toBe(count);
+    await expect.poll(() => dialed.length).toBe(count);
     const game = gameSpeaks(dialed[count - 1]);
     await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
     game.send(ASK);
