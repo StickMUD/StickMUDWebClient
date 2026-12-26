@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
+/** How a player signs in: with a character's password, or at a provider by its id. */
+export type SignIn = { name: string; password: string } | { provider: string };
+
 /** What Mudlet Web lets the sign-in page do, once it has loaded. */
 export interface Client {
-    /** With no character, the game shows its own first menu. */
-    enter: (character?: { name: string; password: string }) => void;
+    /** With no sign-in, the game shows its own first menu. */
+    enter: (signIn?: SignIn) => void;
     openSettings: () => void;
 }
 

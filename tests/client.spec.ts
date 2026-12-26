@@ -1,4 +1,5 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { providers } from '../src/providers';
 
 // A stand-in for the game: accepts the connection and keeps what it is sent.
 async function fakeGame(page: Page) {
@@ -100,4 +101,111 @@ test('a client that cannot load says so', async ({ page }) => {
     await page.getByLabel('Password').fill('a-test-password');
     await page.getByRole('button', { name: 'Enter the game' }).click();
     await expect(page.getByLabel('Password')).toHaveValue('');
+});
+
+const IAC = 255, SB = 250, SE = 240, WILL = 251, GMCP = 201;
+
+// Speaks enough telnet for a sign-in: turns GMCP on, sends one message and reads the replies.
+function gameSpeaks(socket: WebSocketRoute) {
+    const received: string[] = [];
+    let stream = '';
+    socket.onMessage(message => {
+        stream += typeof message === 'string' ? message : message.toString('latin1');
+        received.length = 0;
+        for (const [, text] of stream.matchAll(/\xff\xfa\xc9(.*?)\xff\xf0/gs)) received.push(text);
+    });
+    socket.send(Buffer.from([IAC, WILL, GMCP]));
+    return {
+        received,
+        print: (text: string) => socket.send(Buffer.from(text)),
+        send: (text: string) => socket.send(Buffer.concat([
+            Buffer.from([IAC, SB, GMCP]), Buffer.from(text), Buffer.from([IAC, SE])])),
+    };
+}
+
+const ASK = 'Char.Login.Default {"type":["password-credentials","oauth"],"version":2}';
+
+// Presses a provider's button and has the game ask how the player signs in.
+async function pressProvider(page: Page, name: string) {
+    const { dialed, errors } = await fakeGame(page);
+    await page.getByRole('button', { name }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    const game = gameSpeaks(dialed[0]);
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
+    game.send(ASK);
+    await expect.poll(() => signIns(game.received)).toHaveLength(1);
+    return { game, errors };
+}
+
+const signIns = (received: string[]) => received.filter(text => text.startsWith('Char.Login.Credentials'))
+    .map(text => JSON.parse(text.slice('Char.Login.Credentials'.length)));
+
+test('a provider button asks the game for that provider and opens its page', async ({ page, context }) => {
+    await context.route('https://auth.test/**', route => route.fulfill({ body: 'the provider' }));
+    const { game, errors } = await pressProvider(page, 'Steam');
+    expect(signIns(game.received)[0]).toMatchObject({ provider: 'steam' });
+    expect(signIns(game.received)[0].password).toBeUndefined();
+    // The client opens a tab only within a few seconds of a press, and a slow computer may have used them up.
+    await page.getByPlaceholder('Enter command…').first().click();
+    const opened = context.waitForEvent('page');
+    game.send('Char.Login.URL {"url":"https://auth.test/start","provider":"steam"}');
+    await expect.poll(async () => (await opened).url()).toBe('https://auth.test/start');
+    expect(errors).toEqual([]);
+});
+
+test('a provider page that cannot open by itself is offered as a link', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } }));
+    const { game } = await pressProvider(page, 'Steam');
+    game.send('Char.Login.URL {"url":"https://auth.test/start","provider":"steam"}');
+    await expect(page.getByRole('link', { name: 'Open the sign-in page' })).toHaveAttribute('href', 'https://auth.test/start');
+});
+
+test('a provider the game turns down leaves the player with its menu', async ({ page }) => {
+    const { game } = await pressProvider(page, 'Discord');
+    game.send('Char.Login.Result {"success":"false","message":"Could not start the sign-in for that provider."}');
+    game.print('Please choose another.\r\n');
+    await expect(page.getByText('Could not start the sign-in for that provider.').first()).toBeVisible();
+    await expect(page.getByText('Please choose another.').first()).toBeVisible();
+    // The game's menu can start another provider's sign-in.
+    game.send('Char.Login.URL {"url":"https://auth.test/other","provider":"twitch"}');
+    await expect(page.getByText(/sign in with Twitch/).first()).toBeVisible();
+    expect(signIns(game.received)).toHaveLength(1);
+});
+
+test('a provider is asked for once a connection', async ({ page }) => {
+    const { game } = await pressProvider(page, 'Discord');
+    game.send(ASK);
+    // The second answer is the empty one, which leaves the player with the game's own menu.
+    await expect.poll(() => signIns(game.received)).toHaveLength(2);
+    expect(signIns(game.received).map(reply => reply.provider)).toEqual(['discord', undefined]);
+});
+
+test('each provider has a button and the id the game knows it by', async ({ page }) => {
+    // What https://www.stickmud.com/auth/providers listed on 2026-12-26.
+    expect(providers.map(({ id }) => id).sort())
+        .toEqual(['discord', 'facebook', 'github', 'google', 'microsoft', 'steam', 'twitch']);
+    await fakeGame(page);
+    await expect(page.getByRole('group', { name: 'Or sign in with' }).getByRole('button'))
+        .toHaveText(providers.map(({ name }) => name));
+    expect(providers.map(({ id, name }) => name.toLowerCase() === id)).not.toContain(false);
+});
+
+test('changing from a provider to a password sends the password', async ({ page }) => {
+    const { dialed } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Google' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    const input = page.getByPlaceholder('Enter command…').first();
+    await input.fill('lua closeProfile(getProfileName())');
+    await input.press('Enter');
+    await page.getByLabel('Character name').fill('tester');
+    await page.getByLabel('Password').fill('a-test-password');
+    await page.getByRole('button', { name: 'Enter the game' }).click();
+    await expect.poll(() => dialed.length).toBe(2);
+    const game = gameSpeaks(dialed[1]);
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
+    game.send(ASK);
+    await expect.poll(() => signIns(game.received)).toHaveLength(1);
+    expect(signIns(game.received)[0]).toMatchObject({ account: 'tester', password: 'a-test-password' });
+    expect(signIns(game.received)[0].provider).toBeUndefined();
 });
