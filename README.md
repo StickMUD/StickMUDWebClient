@@ -32,6 +32,7 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | `src/main.tsx` | The start: the sign-in page first, Mudlet Web behind it |
 | `src/Landing.tsx`, `src/landing.css` | The sign-in page |
 | `src/providers.ts` | The sign-in providers that have a button |
+| `src/site.ts` | The website pages the client links to |
 | `src/app.tsx`, `src/bridge.ts` | Mudlet Web, and how the sign-in page reaches it |
 | `src/client.css` | Small changes to Mudlet Web's own look |
 | `.env`, `.env.development`, `.env.staging` | The game addresses |

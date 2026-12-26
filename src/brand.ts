@@ -1,6 +1,7 @@
 import type { BrandConfig, ToolbarItem } from '@mudlet/mudlet-web';
 import interfacePin from '../interface.json';
 import { interfaceUrl } from './interface';
+import { SITE } from './site';
 import './client.css';
 
 const REPO = 'https://github.com/StickMUD/StickMUDWebClient';
@@ -66,6 +67,14 @@ export const brand: BrandConfig = {
                 name: 'Game help',
                 menuPath: 'Help',
                 onClick: ctx => ctx.send('help'),
+            },
+            {
+                id: 'website',
+                name: 'Age of Elements website',
+                menuPath: 'Help',
+                surfaces: 'menu',
+                // A tab of its own: leaving this one ends the game's connection.
+                onClick: () => { window.open(SITE, '_blank', 'noopener'); },
             },
             {
                 id: 'report',

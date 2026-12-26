@@ -101,10 +101,11 @@
 }
 .button-play:hover { background: #d6aa45; }
 
-.banner-providers,
 .banner-new { margin-top: 1.75rem; }
+.banner-form h2,
 .banner-providers h2,
 .banner-new h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.banner-form h2 { margin-bottom: 0.85rem; }
 .banner-providers div {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
@@ -120,6 +121,7 @@
     text-align: left;
 }
 .banner-providers button:hover { border-color: var(--ink); }
+.banner-providers .button-game-login { grid-column: 1 / -1; }
 .banner-new p { margin: 0.25rem 0 0.85rem; color: var(--dim); }
 .button-menu {
     padding: 0.55rem 1.1rem;
@@ -130,7 +132,9 @@
 }
 .button-menu:hover { background: var(--ink); color: var(--cloth); }
 
-.banner-foot { display: flex; gap: 1.5rem; margin-top: 1.5rem; }
+.banner-foot { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1.5rem; }
+.button-back { align-self: flex-start; margin-top: 1rem; }
+.button-back,
 .banner-foot button,
 .banner-foot a {
     padding: 0.25rem 0;

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { providers } from '../src/providers';
+import { SITE, SITE_PAGES } from '../src/site';
 
 // A stand-in for the game: accepts the connection and keeps what it is sent.
 async function fakeGame(page: Page) {
@@ -11,18 +12,44 @@ async function fakeGame(page: Page) {
     return { dialed, errors };
 }
 
+const chooseGameLogin = (page: Page) => page.getByRole('button', { name: 'Character name and password' }).click();
+
 test('the sign-in page loads without errors', async ({ page }) => {
     const { dialed, errors } = await fakeGame(page);
     await expect(page.getByRole('heading', { name: 'Age of Elements' })).toBeVisible();
-    await expect(page.getByLabel('Character name')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Discord' })).toBeVisible();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
     expect(dialed).toEqual([]);
 });
 
+test('the sign-in page links to the website', async ({ page }) => {
+    await fakeGame(page);
+    for (const { label, url } of SITE_PAGES) {
+        await expect(page.getByRole('link', { name: label, exact: true })).toHaveAttribute('href', url);
+    }
+});
+
+test('the website opens in a tab of its own and leaves the game connected', async ({ page, context }) => {
+    await context.route(SITE, route => route.fulfill({ body: 'the website' }));
+    const { dialed } = await fakeGame(page);
+    let closed = false;
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    dialed[0].onClose(() => { closed = true; });
+    await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
+    const opened = context.waitForEvent('page');
+    await page.getByRole('menuitem', { name: 'Age of Elements website' }).click();
+    await expect((await opened).getByText('the website')).toBeVisible();
+    await expect(page.getByPlaceholder('Enter command…').first()).toBeVisible();
+    expect(closed).toBe(false);
+});
+
 test('signing in connects to the game and stores no password', async ({ page }) => {
     const { dialed, errors } = await fakeGame(page);
-    await page.getByLabel('Character name').fill('tester');
-    await page.getByLabel('Password').fill('a-test-password');
+    await chooseGameLogin(page);
+    await page.getByLabel('Character name', { exact: true }).fill('tester');
+    await page.getByLabel('Password', { exact: true }).fill('a-test-password');
     await page.getByRole('button', { name: 'Enter the game' }).click();
     await expect.poll(() => dialed.map(socket => socket.url())).toEqual(['wss://www.stickmud.com/ws']);
     await expect(page.getByPlaceholder('Enter command…').first()).toBeVisible();
@@ -45,22 +72,66 @@ test('after a dropped connection there is a way back to the sign-in page', async
     await expect.poll(() => dialed.length).toBe(1);
     await dialed[0].close();
     await page.getByRole('button', { name: 'Back to sign-in' }).click();
-    await expect(page.getByLabel('Character name')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Discord' })).toBeVisible();
 });
 
-for (const way of ['Enter the game', 'Show me the choices']) test(`the password is gone after "${way}" and closing the profile`, async ({ page }) => {
+test('the password is gone after signing in and closing the profile', async ({ page }) => {
     const { dialed } = await fakeGame(page);
-    await page.getByLabel('Character name').fill('tester');
-    await page.getByLabel('Password').fill('a-test-password');
-    await page.getByRole('button', { name: way }).click();
+    await chooseGameLogin(page);
+    await page.getByLabel('Character name', { exact: true }).fill('tester');
+    await page.getByLabel('Password', { exact: true }).fill('a-test-password');
+    await page.getByRole('button', { name: 'Enter the game' }).click();
     await expect.poll(() => dialed.length).toBe(1);
     await expect(page.getByText('Not signed in').first()).toBeVisible();
     // Unlike the "Back to sign-in" button, this doesn't load the page again.
     const input = page.getByPlaceholder('Enter command…').first();
     await input.fill('lua closeProfile(getProfileName())');
     await input.press('Enter');
-    await expect(page.getByLabel('Character name')).toBeVisible();
-    await expect(page.getByLabel('Password')).toHaveValue('');
+    await expect(page.getByLabel('Character name', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+});
+
+test('the name and password are a step of their own, with two ways back', async ({ page }) => {
+    await fakeGame(page);
+    await chooseGameLogin(page);
+    await expect(page.getByLabel('Character name', { exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Discord' })).toHaveCount(0);
+    for (const back of [
+        () => page.goBack(),
+        () => page.getByRole('button', { name: 'Other ways to sign in' }).click(),
+    ]) {
+        await page.getByLabel('Password', { exact: true }).fill('a-test-password');
+        await back();
+        await expect(page.getByRole('button', { name: 'Discord' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Character name and password' })).toBeFocused();
+        await chooseGameLogin(page);
+        await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+    }
+});
+
+test('going back cancels a sign-in that waits for the client to load', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(/\/assets\/app-.*\.js$/, async route => { await held; await route.continue(); });
+    const { dialed } = await fakeGame(page);
+    await chooseGameLogin(page);
+    await page.getByLabel('Character name', { exact: true }).fill('tester');
+    await page.getByLabel('Password', { exact: true }).fill('a-test-password');
+    await page.getByRole('button', { name: 'Enter the game' }).click();
+    await expect(page.getByRole('status')).toHaveText('Loading the game…');
+    await page.goBack();
+    await expect(page.getByRole('status')).toHaveText('');
+    const loaded = page.waitForResponse(/\/assets\/app-.*\.js$/);
+    release();
+    await (await loaded).finished();
+    // The next choice is the only one that reaches the game.
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    const game = gameSpeaks(dialed[0]);
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
+    game.send(ASK);
+    await expect.poll(() => signIns(game.received)).toHaveLength(1);
+    expect(signIns(game.received)[0].password).toBeUndefined();
 });
 
 test('a picture set with a Qt image style shows on its label', async ({ page }) => {
@@ -84,8 +155,9 @@ test('the sign-in page works before the rest of the client has loaded', async ({
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route(/\/assets\/app-.*\.js$/, async route => { await held; await route.continue(); });
     const { dialed } = await fakeGame(page);
-    await page.getByLabel('Character name').fill('tester');
-    await page.getByLabel('Password').fill('a-test-password');
+    await chooseGameLogin(page);
+    await page.getByLabel('Character name', { exact: true }).fill('tester');
+    await page.getByLabel('Password', { exact: true }).fill('a-test-password');
     await page.getByRole('button', { name: 'Enter the game' }).click();
     await expect(page.getByRole('status')).toHaveText('Loading the game…');
     expect(dialed).toEqual([]);
@@ -97,10 +169,11 @@ test('a client that cannot load says so', async ({ page }) => {
     await page.route(/\/assets\/app-.*\.js$/, route => route.abort());
     await fakeGame(page);
     await expect(page.getByRole('status')).toContainText('The game did not load.');
-    await page.getByLabel('Character name').fill('tester');
-    await page.getByLabel('Password').fill('a-test-password');
+    await chooseGameLogin(page);
+    await page.getByLabel('Character name', { exact: true }).fill('tester');
+    await page.getByLabel('Password', { exact: true }).fill('a-test-password');
     await page.getByRole('button', { name: 'Enter the game' }).click();
-    await expect(page.getByLabel('Password')).toHaveValue('');
+    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
 });
 
 const IAC = 255, SB = 250, SE = 240, WILL = 251, GMCP = 201;
@@ -185,8 +258,8 @@ test('each provider has a button and the id the game knows it by', async ({ page
     expect(providers.map(({ id }) => id).sort())
         .toEqual(['discord', 'facebook', 'github', 'google', 'microsoft', 'steam', 'twitch']);
     await fakeGame(page);
-    await expect(page.getByRole('group', { name: 'Or sign in with' }).getByRole('button'))
-        .toHaveText(providers.map(({ name }) => name));
+    await expect(page.getByRole('group', { name: 'Sign in with' }).getByRole('button'))
+        .toHaveText([...providers.map(({ name }) => name), 'Character name and password']);
     expect(providers.map(({ id, name }) => name.toLowerCase() === id)).not.toContain(false);
 });
 
@@ -198,8 +271,9 @@ test('changing from a provider to a password sends the password', async ({ page 
     const input = page.getByPlaceholder('Enter command…').first();
     await input.fill('lua closeProfile(getProfileName())');
     await input.press('Enter');
-    await page.getByLabel('Character name').fill('tester');
-    await page.getByLabel('Password').fill('a-test-password');
+    await chooseGameLogin(page);
+    await page.getByLabel('Character name', { exact: true }).fill('tester');
+    await page.getByLabel('Password', { exact: true }).fill('a-test-password');
     await page.getByRole('button', { name: 'Enter the game' }).click();
     await expect.poll(() => dialed.length).toBe(2);
     const game = gameSpeaks(dialed[1]);
