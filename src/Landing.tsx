@@ -25,7 +25,11 @@ export function Landing() {
 
     const signIn = (event: FormEvent) => {
         event.preventDefault();
-        ask(ready => ready.enter({ name, password }));
+        ask(ready => {
+            ready.enter({ name, password });
+            // This page outlives the game on screen, and the password must not.
+            setPassword('');
+        });
     };
 
     return (

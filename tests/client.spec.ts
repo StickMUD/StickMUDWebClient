@@ -47,6 +47,21 @@ test('after a dropped connection there is a way back to the sign-in page', async
     await expect(page.getByLabel('Character name')).toBeVisible();
 });
 
+test('the password is gone when the player comes back to the sign-in page', async ({ page }) => {
+    const { dialed } = await fakeGame(page);
+    await page.getByLabel('Character name').fill('tester');
+    await page.getByLabel('Password').fill('a-test-password');
+    await page.getByRole('button', { name: 'Enter the game' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    // Unlike the "Back to sign-in" button, this doesn't load the page again.
+    const input = page.getByPlaceholder('Enter command…').first();
+    await input.fill('lua closeProfile(getProfileName())');
+    await input.press('Enter');
+    await expect(page.getByLabel('Character name')).toBeVisible();
+    await expect(page.getByLabel('Password')).toHaveValue('');
+});
+
 test('a picture set with a Qt image style shows on its label', async ({ page }) => {
     await fakeGame(page);
     await page.getByRole('button', { name: 'Show me the choices' }).click();
