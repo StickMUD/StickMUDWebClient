@@ -101,8 +101,25 @@
 }
 .button-play:hover { background: #d6aa45; }
 
+.banner-providers,
 .banner-new { margin-top: 1.75rem; }
+.banner-providers h2,
 .banner-new h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.banner-providers div {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+.banner-providers button {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--edge);
+    background: var(--well);
+    color: var(--ink);
+    text-align: left;
+}
+.banner-providers button:hover { border-color: var(--ink); }
 .banner-new p { margin: 0.25rem 0 0.85rem; color: var(--dim); }
 .button-menu {
     padding: 0.55rem 1.1rem;

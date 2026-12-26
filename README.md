@@ -31,6 +31,7 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | `src/brand.ts` | The name, colors, toolbar and bundled packages |
 | `src/main.tsx` | The start: the sign-in page first, Mudlet Web behind it |
 | `src/Landing.tsx`, `src/landing.css` | The sign-in page |
+| `src/providers.ts` | The sign-in providers that have a button |
 | `src/app.tsx`, `src/bridge.ts` | Mudlet Web, and how the sign-in page reaches it |
 | `src/client.css` | Small changes to Mudlet Web's own look |
 | `.env`, `.env.development`, `.env.staging` | The game addresses |
@@ -58,7 +59,12 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 
 ## Fixes to Mudlet Web
 
-`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). There is one: Mudlet Web 1.0.1 ignores Qt's `image` style, which our interface uses for its icons and portraits. Report such faults to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and delete the patch when a release has the fix.
+`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds two changes to Mudlet Web 1.0.1:
+
+- It ignores Qt's `image` style, which our interface uses for its icons and portraits ([reported](https://github.com/Mudlet/mudlet-web/issues/512)).
+- `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in.
+
+Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 
 ## Updating Mudlet Web
 
@@ -67,6 +73,12 @@ Change the version of `@mudlet/mudlet-web` in `package.json`, then install, buil
 ## Hosting
 
 Copy `dist/` to any folder of an HTTPS site. Every address in the build is relative, so the folder's name doesn't matter. The game's relay must accept the site's origin. The web server must compress `.js`, `.css`, `.svg` and `.wasm` files, which cuts the download to about a third.
+
+## Signing in with a provider
+
+A provider's button connects to the game and sends the provider's id with no password (`Char.Login.Credentials`). The game answers with the address of its own sign-in service, and the client opens it in a new tab, or offers a button when the browser blocks the tab. The game does all the checking, so this page never sees a provider's password or token.
+
+The list in `src/providers.ts` is written by hand. When a provider is added to the game or removed from it, change the list and publish a new build. A button for a provider the game has switched off leads to the game's own menu.
 
 ## Passwords
 

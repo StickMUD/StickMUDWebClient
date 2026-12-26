@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useClientState, type Client } from './bridge';
+import { providers } from './providers';
 import mapUrl from './assets/aelgrand.svg?url';
 import './landing.css';
 
@@ -72,12 +73,24 @@ export function Landing() {
                     <button type="submit" className="button-play">Enter the game</button>
                 </form>
 
+                <div className="banner-providers" role="group" aria-labelledby="providers">
+                    <h2 id="providers">Or sign in with</h2>
+                    <div>
+                        {providers.map(({ id, name: label }) => (
+                            <button
+                                key={id}
+                                type="button"
+                                onClick={() => ask(ready => ready.enter({ provider: id }))}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
                 <section className="banner-new" aria-labelledby="new-here">
                     <h2 id="new-here">New here?</h2>
-                    <p>
-                        Create a character or look around as a guest. You can also sign in
-                        with Discord, GitHub, Google or Microsoft.
-                    </p>
+                    <p>Create a character or look around as a guest.</p>
                     <button type="button" className="button-menu" onClick={() => ask(ready => ready.enter())}>
                         Show me the choices
                     </button>

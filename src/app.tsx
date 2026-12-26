@@ -8,11 +8,11 @@ import { brand } from './brand';
 function Bridge({ openProfile, ensureBrandProfile, openSettings }: LandingProps) {
     useEffect(() => {
         setClientState({
-            enter: character => {
-                const profile = ensureBrandProfile(character?.name);
-                setSessionCredentials(profile, character
-                    ? { account: character.name.trim(), password: character.password }
-                    : null);
+            enter: signIn => {
+                const profile = ensureBrandProfile(signIn && 'name' in signIn ? signIn.name : undefined);
+                setSessionCredentials(profile, !signIn ? null : 'provider' in signIn
+                    ? { account: '', password: '', provider: signIn.provider }
+                    : { account: signIn.name.trim(), password: signIn.password });
                 openProfile(profile, true);
             },
             openSettings,

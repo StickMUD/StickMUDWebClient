@@ -1,8 +1,27 @@
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..cfa1d6f 100644
+index 5d22bd0..80da041 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-@@ -32023,7 +32023,7 @@ function nM(e) {
+@@ -18918,7 +18918,7 @@ function PC({ modules: e, onComplete: t, onCancel: n }) {
+ //#region src/utils/sessionCredentials.ts
+ var FC = /* @__PURE__ */ new Map(), IC;
+ function LC(e, t) {
+-	t && t.account ? (FC.set(e, t), IC = t) : FC.delete(e);
++	t && (t.account || t.provider) ? (FC.set(e, t), IC = t) : FC.delete(e);
+ }
+ function RC(e) {
+ 	return FC.get(e);
+@@ -18932,7 +18932,8 @@ function BC(e) {
+ 	let t = RC(e);
+ 	if (t) return {
+ 		account: t.account,
+-		password: t.password
++		password: t.password,
++		provider: t.provider
+ 	};
+ 	let n = L.getState().connections.find((t) => t.id === e);
+ 	return {
+@@ -32023,7 +32024,7 @@ function nM(e) {
  }
  function rM(e) {
  	let t = {}, n = {};
@@ -11,7 +30,7 @@ index 5d22bd0..cfa1d6f 100644
  		if (r === "qproperty-alignment") {
  			Object.assign(t, sN(i));
  			continue;
-@@ -32480,7 +32480,7 @@ function BM(e, t, n, r, i) {
+@@ -32480,7 +32481,7 @@ function BM(e, t, n, r, i) {
  }
  function VM(e, t = !1) {
  	let n = [], r = t ? " !important" : "";
@@ -20,7 +39,7 @@ index 5d22bd0..cfa1d6f 100644
  		if (t === "qproperty-alignment") {
  			for (let [e, t] of Object.entries(sN(i))) n.push(`${e.replace(/[A-Z]/g, (e) => "-" + e.toLowerCase())}: ${t}${r}`);
  			continue;
-@@ -32533,6 +32533,18 @@ function KM(e) {
+@@ -32533,6 +32534,18 @@ function KM(e) {
  	return t;
  }
  var qM = /^border-(top|right|bottom|left)$/, JM = /^border-(top|right|bottom|left)-width$/, YM = /^border(-(top|right|bottom|left))?(-(style|color))?$/, XM = /^padding-(top|right|bottom|left)$/;
@@ -39,3 +58,37 @@ index 5d22bd0..cfa1d6f 100644
  function ZM(e) {
  	let t = -1;
  	for (let n = e.length - 1; n >= 0; n--) if (e[n].key === "border-image" && /\burl\(/i.test(e[n].val)) {
+@@ -36139,6 +36152,12 @@ function XP(e) {
+ 	} : { kind: "decline" };
+ }
+ function ZP(e) {
++	// The player picked a sign-in provider on the brand's own page: ask the game to start it, once a connection.
++	if (e.provider && !e.resumeAttempted && e.methods.includes("oauth")) return {
++		kind: "resume",
++		account: e.account ?? "",
++		provider: e.provider
++	};
+ 	if (e.credentialsLocked) return {
+ 		kind: "unlock",
+ 		reason: "read"
+@@ -67955,6 +67974,7 @@ var u1 = class {
+ 			attempted: this.attempted,
+ 			account: t.account,
+ 			password: t.password,
++			provider: t.provider,
+ 			credentialsLocked: !this.vaultDeclined && this.opts.vault.needsUnlock(),
+ 			storageLocked: e.version >= 2 && !this.vaultDeclined && !this.storeDeclined && this.opts.vault.locked(),
+ 			signIn: e.version >= 2 ? this.opts.vault.signIn() : void 0,
+diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/utils/sessionCredentials.d.ts b/node_modules/@mudlet/mudlet-web/dist-lib/utils/sessionCredentials.d.ts
+index c51bfe6..ff683f0 100644
+--- a/node_modules/@mudlet/mudlet-web/dist-lib/utils/sessionCredentials.d.ts
++++ b/node_modules/@mudlet/mudlet-web/dist-lib/utils/sessionCredentials.d.ts
+@@ -8,6 +8,8 @@
+ export interface SessionCredentials {
+     account: string;
+     password: string;
++    /** Sign in with this provider (`discord`, `steam`, …) instead of a password. */
++    provider?: string;
+ }
+ export declare function setSessionCredentials(connectionId: string, creds: SessionCredentials | null): void;
+ export declare function getSessionCredentials(connectionId: string): SessionCredentials | undefined;
