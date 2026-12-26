@@ -1,0 +1,15 @@
+# Looks for a new release of Mudlet Web every day and opens a pull request for
+# it. README.md, "Updating Mudlet Web", says what to check before merging one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      # "daily" would skip weekends.
+      interval: cron
+      cronjob: "0 9 * * *"
+      timezone: America/New_York
+    allow:
+      - dependency-name: "@mudlet/mudlet-web"
+    commit-message:
+      prefix: "Improve"
