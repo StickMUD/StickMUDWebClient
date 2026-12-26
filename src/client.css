@@ -1,0 +1,5 @@
+/* Mudlet Web turns a hovered toolbar button red, which reads as a warning. */
+.toolbar-actions .btn--ghost:not(:disabled):hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}

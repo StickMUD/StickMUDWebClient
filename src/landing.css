@@ -1,0 +1,134 @@
+/* The colors and faces of www.stickmud.com, day and night. */
+@font-face {
+    font-family: 'Grenze Gotisch';
+    src: url('./assets/fonts/grenze-gotisch-latin-wght-normal.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vollkorn';
+    src: url('./assets/fonts/vollkorn-latin-wght-normal.woff2') format('woff2');
+    font-weight: 400 900;
+    font-display: swap;
+}
+
+.landing {
+    --cloth: #e7e9e6;
+    --well: #f2f3f1;
+    --ink: #191a1d;
+    --dim: #4b4e55;
+    --edge: #7d827c;
+    --gold: #c39732;
+    --gold-ink: #16181c;
+    --tail: 3.5rem;
+
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    background: #22242a;
+    color: var(--ink);
+    font-family: Vollkorn, Georgia, 'Times New Roman', serif;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+    .landing {
+        --cloth: #14171c;
+        --well: #0e1014;
+        --ink: #e9e7e0;
+        --dim: #a7aaa8;
+        --edge: #737b87;
+    }
+    .landing-map { filter: brightness(0.72); }
+}
+
+.landing-map {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Hangs from the top edge of the window and ends in a swallowtail. */
+.banner {
+    position: relative;
+    box-sizing: border-box;
+    width: min(24rem, 100% - 2rem);
+    margin: 0 0 1.5rem clamp(1rem, 9vw, 9rem);
+    padding: 2.25rem 2rem calc(var(--tail) + 1.25rem);
+    background: var(--cloth);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--tail)), 0 100%);
+}
+
+.banner-head { margin-bottom: 1.75rem; }
+.banner-head img { display: block; margin-bottom: 0.75rem; }
+.banner h1 {
+    margin: 0;
+    font: 600 2.75rem/1 'Grenze Gotisch', Vollkorn, Georgia, serif;
+}
+.banner-head p { margin: 0.35rem 0 0; color: var(--dim); }
+
+.banner-form { display: flex; flex-direction: column; }
+.banner-form label { margin-bottom: 0.25rem; }
+.banner-form input {
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 1rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--edge);
+    border-radius: 0;
+    background: var(--well);
+    color: var(--ink);
+    font: inherit;
+}
+
+.banner button { font: inherit; cursor: pointer; }
+
+.button-play {
+    align-self: flex-start;
+    margin-top: 0.25rem;
+    padding: 0.7rem 2.4rem 0.7rem 1.25rem;
+    border: 0;
+    background: var(--gold);
+    color: var(--gold-ink);
+    font-weight: 600 !important;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.8rem) 50%, 100% 100%, 0 100%);
+}
+.button-play:hover { background: #d6aa45; }
+
+.banner-new { margin-top: 1.75rem; }
+.banner-new h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.banner-new p { margin: 0.25rem 0 0.85rem; color: var(--dim); }
+.button-menu {
+    padding: 0.55rem 1.1rem;
+    border: 2px solid var(--ink);
+    background: none;
+    color: var(--ink);
+    font-weight: 600 !important;
+}
+.button-menu:hover { background: var(--ink); color: var(--cloth); }
+
+.banner-foot { display: flex; gap: 1.5rem; margin-top: 1.5rem; }
+.banner-foot button,
+.banner-foot a {
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.banner :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* The notch cuts off an outline drawn outside the button. */
+.banner .button-play:focus-visible { outline-offset: -5px; outline-color: var(--gold-ink); }
+
+@media (max-width: 36rem) {
+    .banner { margin-inline: auto; padding-inline: 1.5rem; }
+}
+
+@media (forced-colors: active) {
+    .button-play { border: 2px solid ButtonText; clip-path: none; }
+}

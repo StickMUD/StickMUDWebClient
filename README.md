@@ -1,0 +1,66 @@
+# Age of Elements web client
+
+The browser client for [Age of Elements](https://www.stickmud.com/), the game also known as StickMUD. It is a branded build of [Mudlet Web](https://github.com/Mudlet/mudlet-web): Mudlet's web client with our name, sign-in page, colors and interface. The browser talks straight to the game's own WebSocket address, with no proxy in between.
+
+The build is a folder of static files. It isn't on the website yet.
+
+## Run it
+
+You need Node 22 or later, and Chrome for the tests.
+
+```bash
+npm install
+npm run dev              # local, connected to the development game
+npm run build            # dist/, for the live game
+npm run build:staging    # dist/, for the development game
+npm test                 # tests the build in dist/, without touching a game
+```
+
+`npm test` expects the build from `npm run build`. It puts a stand-in in place of the game, so it never connects to the real one.
+
+To use another game address, set it for one command:
+
+```bash
+VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
+```
+
+## What is where
+
+| File | What it holds |
+| --- | --- |
+| `src/brand.ts` | The name, colors, toolbar and bundled packages |
+| `src/Landing.tsx`, `src/landing.css` | The sign-in page |
+| `src/client.css` | Small changes to Mudlet Web's own look |
+| `.env`, `.env.development`, `.env.staging` | The game addresses |
+| `interface.json` | The version and hash of the interface package the build carries |
+
+## The interface package
+
+The panels around the text come from [StickMUDMudletGUI](https://github.com/StickMUD/StickMUDMudletGUI), the same package Mudlet uses on a computer. A browser can't download it from GitHub's releases, so the build carries a copy. The first build or `npm run dev` fetches the version in `interface.json` and checks its hash.
+
+After a new interface release, move to it with:
+
+```bash
+npm run interface:latest
+npm run build && npm test
+```
+
+Commit the changed `interface.json`. Players get the new interface the next time they open a rebuilt client. Until the client is rebuilt, they keep the version it carries.
+
+The client declines the game's own offer of the interface (`allowMudPackageInstall: false`). Accepting it would remove the bundled copy and download it again through a public proxy.
+
+## Updating Mudlet Web
+
+Change the version of `@mudlet/mudlet-web` in `package.json`, then install, build and test. The `overrides` there match what Mudlet Web itself is built with. Five keep npm from installing two copies of `@zenfs/core`, which leaves the page black. `dompurify` moves past a known security hole. Compare them with Mudlet Web's `yarn.lock` for the new version.
+
+## Hosting
+
+Copy `dist/` to any folder of an HTTPS site. Every address in the build is relative, so the folder's name doesn't matter. The game's relay must accept the site's origin.
+
+## Passwords
+
+The sign-in page keeps the name and password in memory only. Reloading the page forgets them.
+
+## License
+
+GPL-2.0-or-later, the license of Mudlet Web. See `LICENSE`. The Grenze Gotisch and Vollkorn typefaces are under the SIL Open Font License; their licenses are in `src/assets/fonts/`.
