@@ -19,8 +19,8 @@ export function Landing() {
     const gameLogin = useSyncExternalStore(subscribeToAddress, () => window.location.hash === GAME_LOGIN);
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
-    // What the player asked for before Mudlet Web had loaded.
-    const [asked, setAsked] = useState<((client: Client) => void) | null>(null);
+    // What the player asked for before Mudlet Web had loaded, and on which step.
+    const [asked, setAsked] = useState<{ action: (client: Client) => void; gameLogin: boolean } | null>(null);
 
     useEffect(() => {
         if (client === 'playing' || client === 'failed') {
@@ -29,9 +29,10 @@ export function Landing() {
             setPassword('');
         } else if (asked && client !== 'loading') {
             setAsked(null);
-            asked(client);
+            // The client can be ready in the same moment as the player goes back.
+            if (asked.gameLogin === gameLogin) asked.action(client);
         }
-    }, [asked, client]);
+    }, [asked, client, gameLogin]);
 
     // Changing steps drops what the last one asked for, and its password.
     const gameLoginButton = useRef<HTMLButtonElement>(null);
@@ -47,7 +48,7 @@ export function Landing() {
 
     if (client === 'playing') return null;
 
-    const ask = (action: (client: Client) => void) => setAsked(() => action);
+    const ask = (action: (client: Client) => void) => setAsked({ action, gameLogin });
 
     const signIn = (event: FormEvent) => {
         event.preventDefault();
