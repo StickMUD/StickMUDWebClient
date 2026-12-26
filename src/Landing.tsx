@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { useClientState, type Client } from './bridge';
 import { providers } from './providers';
 import { SITE_PAGES } from './site';
+import { waitingSignIn } from './waiting';
 import mapUrl from './assets/aelgrand.svg?url';
 import './landing.css';
 
@@ -20,7 +21,12 @@ export function Landing() {
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     // What the player asked for before Mudlet Web had loaded, and on which step.
-    const [asked, setAsked] = useState<{ action: (client: Client) => void; gameLogin: boolean } | null>(null);
+    // A provider's sign-in that waits goes on by itself: a phone may have
+    // unloaded this page while the player was on the provider's.
+    const [asked, setAsked] = useState<{ action: (client: Client) => void; gameLogin: boolean } | null>(() => {
+        const waiting = waitingSignIn.load();
+        return waiting && { action: ready => ready.enter({ provider: waiting.provider, goOn: true }), gameLogin };
+    });
 
     useEffect(() => {
         if (client === 'playing' || client === 'failed') {
@@ -36,14 +42,15 @@ export function Landing() {
 
     // Changing steps drops what the last one asked for, and its password.
     const gameLoginButton = useRef<HTMLButtonElement>(null);
-    const cameFromGameLogin = useRef(false);
+    const step = useRef(gameLogin);
     useEffect(() => {
+        if (step.current === gameLogin) return;
+        step.current = gameLogin;
         setAsked(null);
         if (!gameLogin) {
             setPassword('');
-            if (cameFromGameLogin.current) gameLoginButton.current?.focus();
+            gameLoginButton.current?.focus();
         }
-        cameFromGameLogin.current = gameLogin;
     }, [gameLogin]);
 
     if (client === 'playing') return null;

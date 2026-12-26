@@ -1,5 +1,23 @@
+diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts b/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
+index 917ab6c..9d194fe 100644
+--- a/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
++++ b/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
+@@ -249,6 +249,13 @@ export interface BrandConfig {
+     toolbar?: BrandToolbarConfig;
+     /** Custom landing screen replacing the stock connection picker. */
+     Landing?: ComponentType<LandingProps>;
++    /** Where a provider sign-in that waits for the player is kept, so that a
++     *  new connection can go on with it. Unset = it ends with the connection.
++     *  Only a game that sends `resume` in `Char.Login.URL` supports it. */
++    waitingSignIn?: {
++        load: () => { provider: string; resume: string } | null;
++        save: (signIn: { provider: string; resume: string } | null) => void;
++    };
+     /** Profile settings a managed profile starts with, applied once when the
+      *  profile is created (on first launch, or at first login in `'perLogin'`
+      *  mode). The player's later changes in Settings stick: an existing
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..c43d6bd 100644
+index 5d22bd0..45e479c 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -18918,7 +18918,7 @@ function PC({ modules: e, onComplete: t, onCancel: n }) {
@@ -58,36 +76,198 @@ index 5d22bd0..c43d6bd 100644
  function ZM(e) {
  	let t = -1;
  	for (let n = e.length - 1; n >= 0; n--) if (e[n].key === "border-image" && /\burl\(/i.test(e[n].val)) {
-@@ -36139,6 +36152,12 @@ function XP(e) {
+@@ -36103,9 +36116,12 @@ function KP(e) {
+ 	}
+ 	if (r !== "http:" && r !== "https:") return null;
+ 	let i = typeof t.provider == "string" && t.provider.trim() ? t.provider.trim().toLowerCase() : void 0;
++	// A code to go on with this sign-in after the connection drops, from a game that sends one.
++	let a = i && typeof t.resume == "string" && t.resume ? { resume: t.resume } : {};
+ 	return i ? {
+ 		url: n,
+-		provider: i
++		provider: i,
++		...a
+ 	} : { url: n };
+ }
+ function qP(e, t) {
+@@ -36139,6 +36155,13 @@ function XP(e) {
  	} : { kind: "decline" };
  }
  function ZP(e) {
 +	// The player picked a sign-in provider on the brand's own page: ask the game to start it, once a connection.
 +	if (e.provider && !e.resumeAttempted && e.methods.includes("oauth")) return {
 +		kind: "resume",
-+		account: e.account ?? "",
-+		provider: e.provider
++		account: e.resume ? "" : e.account ?? "",
++		provider: e.provider,
++		resume: e.resume
 +	};
  	if (e.credentialsLocked) return {
  		kind: "unlock",
  		reason: "read"
-@@ -36200,7 +36219,7 @@ function nF(e) {
+@@ -36199,8 +36222,8 @@ function nF(e) {
+ 	return t ? `Opening your browser to sign in with ${t}. Complete the login there, then return here.` : "Opening your browser to sign in. Complete the login there, then return here.";
  }
  var rF = "The game sent an invalid sign-in link; cannot continue.", iF = "Not using your saved sign-in because this connection is not encrypted; please sign in again.";
- function aF(e) {
+-function aF(e) {
 -	return `Resuming your ${tF(e) || e} sign-in with the game.`;
-+	return `Starting your ${tF(e) || e} sign-in with the game.`;
++function aF(e, t) {
++	return `${t ? "Continuing" : "Starting"} your ${tF(e) || e} sign-in with the game.`;
  }
  var oF = "You'll be signed in automatically next time. Undo this with \"Forget saved sign-in\" in the profile's connection settings.", sF = "Want to stay signed in next time?", cF = "Set up saved logins", lF = "Could not save your sign-in for next time; you may need to sign in again.", uF = "Your saved sign-in has expired; reconnecting so you can sign in again.", dF = "The browser sign-in could not be completed; reconnect to try again.", fF = "Cannot complete the sign-in because the connection is not encrypted.", pF = "Could not log in to the game: it closed the connection without answering. Games commonly do this when the account name or password is wrong.";
  function mF(e) {
-@@ -67955,6 +67974,7 @@ var u1 = class {
+@@ -36885,7 +36908,8 @@ var BF = class {
+ 		if (n === "char.login.default") {
+ 			let e = GP(t, this.gameTransportSecure);
+ 			this.charLoginVersion = e.version, this.eventBus.emit("charLogin.request", e);
+-		} else if (n === "char.login.url") this.eventBus.emit("charLogin.url", KP(t));
++		} else if (n === "core.goodbye") g().waitingSignIn?.save(null);
++		else if (n === "char.login.url") this.eventBus.emit("charLogin.url", KP(t));
+ 		else if (n === "char.login.token") {
+ 			let e = qP(t, this.gameTransportSecure);
+ 			if (!e) {
+@@ -36915,10 +36939,11 @@ var BF = class {
+ 			...this.charLoginCommonFields(r)
+ 		}), !0);
+ 	}
+-	sendCharLoginResume(e, t, n = !1) {
++	sendCharLoginResume(e, t, n = !1, r) {
+ 		this.sendGmcp("Char.Login.Credentials", {
+ 			account: e,
+ 			provider: t,
++			...r ? { resume: r } : {},
+ 			...this.charLoginCommonFields(n)
+ 		});
+ 	}
+@@ -37559,8 +37584,8 @@ var oI = class {
+ 	sendCharLoginReconnect(e, t, n, r = !1) {
+ 		return this.client?.sendCharLoginReconnect(e, t, n, r) ?? !1;
+ 	}
+-	sendCharLoginResume(e, t, n = !1) {
+-		this.client?.sendCharLoginResume(e, t, n);
++	sendCharLoginResume(e, t, n = !1, r) {
++		this.client?.sendCharLoginResume(e, t, n, r);
+ 	}
+ 	sendCharLoginAuthCode(e, t = !1) {
+ 		return this.client?.sendCharLoginAuthCode(e, t) ?? !1;
+@@ -67898,13 +67923,45 @@ var u1 = class {
+ 	setTimer;
+ 	clearTimer;
+ 	constructor(e) {
+-		this.opts = e, this.now = e.now ?? (() => Date.now()), this.setTimer = e.setTimer ?? ((e, t) => setTimeout(e, t)), this.clearTimer = e.clearTimer ?? ((e) => clearTimeout(e));
++		this.opts = e, this.now = e.now ?? (() => Date.now()), this.setTimer = e.setTimer ?? ((e, t) => setTimeout(e, t)), this.clearTimer = e.clearTimer ?? ((e) => clearTimeout(e)), typeof document < "u" && document.addEventListener("visibilitychange", this.pageShown);
++	}
++	// A phone drops the connection while its player is on a provider's page, and often without saying so. When the player is back, connect again and go on with that sign-in.
++	pageShown = () => {
++		let { session: e } = this.opts;
++		if (document.visibilityState !== "visible" || !g().waitingSignIn?.load()) return;
++		if (e.status === "disconnected") {
++			e.reconnect();
++			return;
++		}
++		if (e.status !== "connected") return;
++		let t = e.client, n = performance.now();
++		t.sendGmcpRaw("Core.Ping"), this.setTimer(() => {
++			e.client === t && e.status === "connected" && t.lastInboundAt < n && this.mayContinue() && e.reconnect();
++		}, 4e3);
++	};
++	mayContinue() {
++		return document.visibilityState === "visible" && !!g().waitingSignIn?.load();
++	}
++	continueSignIn() {
++		let { session: e } = this.opts, t = g().waitingSignIn;
++		if (!t?.load()) return;
++		if (e.dontReconnect) {
++			t.save(null);
++			return;
++		}
++		if (document.visibilityState !== "visible") return;
++		let n = this.generation, r = e.connectedAt !== null && Date.now() - e.connectedAt >= 5e3;
++		this.setTimer(() => {
++			n === this.generation && !e.destroyed && e.status === "disconnected" && (r ? e.reconnect() : e.scheduleFailedConnectionRetry(() => {
++				e.status === "disconnected" && this.mayContinue() && e.reconnect();
++			}));
++		}, 0);
+ 	}
+ 	connected() {
+ 		this.resetSocket();
+ 	}
+ 	disconnected() {
+-		this.unanswered && (this.unanswered = !1, this.opts.ui.post("WARN", pF)), this.opts.ui.closePrompt(), this.resetSocket();
++		this.unanswered && (this.unanswered = !1, this.opts.ui.post("WARN", pF)), this.opts.ui.closePrompt(), this.resetSocket(), this.continueSignIn();
+ 	}
+ 	userDisconnecting() {
+ 		this.unanswered = !1;
+@@ -67913,7 +67970,7 @@ var u1 = class {
+ 		this.unanswered = !1;
+ 	}
+ 	dispose() {
+-		this.resetSocket();
++		typeof document < "u" && document.removeEventListener("visibilitychange", this.pageShown), g().waitingSignIn?.save(null), this.resetSocket();
+ 	}
+ 	resetSocket() {
+ 		this.generation++, this.cancelOAuthFlow(), this.withdrawOffer(), this.clearPendingAttempt(), this.clearReconnectDeadline(), this.attempted = !1, this.declined = !1, this.vaultDeclined = !1, this.vaultPending = !1, this.unanswered = !1, this.signInOffered = !1, this.reconnectAttempted = !1, this.resumeAttempted = !1, this.oauthAttempted = !1, this.caps = null, this.lastLoginAttempt = null, this.lastAttemptAt = null, this.resetAttempt();
+@@ -67947,7 +68004,7 @@ var u1 = class {
+ 		let e = this.caps ?? {
+ 			version: 1,
+ 			methods: []
+-		}, t = this.opts.readStoredLogin(), n = e.oauth ? this.opts.oauthRedirectUri() : null;
++		}, t = this.opts.readStoredLogin(), n = e.oauth ? this.opts.oauthRedirectUri() : null, r = g().waitingSignIn?.load();
+ 		return {
+ 			version: e.version,
+ 			methods: e.methods,
+@@ -67955,6 +68012,8 @@ var u1 = class {
  			attempted: this.attempted,
  			account: t.account,
  			password: t.password,
-+			provider: t.provider,
++			provider: r?.provider ?? t.provider,
++			resume: r?.resume,
  			credentialsLocked: !this.vaultDeclined && this.opts.vault.needsUnlock(),
  			storageLocked: e.version >= 2 && !this.vaultDeclined && !this.storeDeclined && this.opts.vault.locked(),
  			signIn: e.version >= 2 ? this.opts.vault.signIn() : void 0,
+@@ -67999,7 +68058,7 @@ var u1 = class {
+ 				return;
+ 			}
+ 			case "resume":
+-				this.resumeAttempted = !0, this.accountProvider = e.provider, n.sendCharLoginResume(e.account, e.provider, this.tokenStorage), r.post("INFO", aF(e.provider));
++				this.resumeAttempted = !0, this.accountProvider = e.provider, n.sendCharLoginResume(e.account, e.provider, this.tokenStorage, e.resume), r.post("INFO", aF(e.provider, e.resume));
+ 				return;
+ 			case "oauth":
+ 				this.oauthAttempted = !0, this.startOAuthFlow();
+@@ -68025,7 +68084,7 @@ var u1 = class {
+ 		this.declined = !0, this.opts.session.sendCharLoginCredentials(void 0, void 0, this.tokenStorage);
+ 	}
+ 	result(e) {
+-		if (this.unanswered = !1, this.withdrawServerOffer(), this.awaitingReconnectResult) {
++		if (g().waitingSignIn?.save(null), this.unanswered = !1, this.withdrawServerOffer(), this.awaitingReconnectResult) {
+ 			if (this.awaitingReconnectResult = !1, this.clearReconnectDeadline(), e.success) return;
+ 			this.tokenRejected_();
+ 			return;
+@@ -68073,10 +68132,14 @@ var u1 = class {
+ 			this.opts.ui.post("WARN", rF);
+ 			return;
+ 		}
+-		e.provider && (this.accountProvider = e.provider), this.reconnectingWithToken = !1, this.offer({
++		// Kept only after the offer: a tab that it opens gets a copy of this one's storage.
++		g().waitingSignIn?.save(null), e.provider && (this.accountProvider = e.provider), this.reconnectingWithToken = !1, this.offer({
+ 			url: e.url,
+ 			provider: e.provider,
+ 			flow: "server"
++		}), e.resume && g().waitingSignIn?.save({
++			provider: e.provider,
++			resume: e.resume
+ 		});
+ 	}
+ 	offer(e) {
+@@ -68089,7 +68152,8 @@ var u1 = class {
+ 		this.offerFlow === "server" && this.withdrawOffer();
+ 	}
+ 	playerInput() {
+-		this.withdrawServerOffer();
++		// Anything typed during a provider's sign-in ends it.
++		g().waitingSignIn?.save(null), this.withdrawServerOffer();
+ 	}
+ 	token(e) {
+ 		if (!this.signInOffered) {
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/utils/sessionCredentials.d.ts b/node_modules/@mudlet/mudlet-web/dist-lib/utils/sessionCredentials.d.ts
 index c51bfe6..ff683f0 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/utils/sessionCredentials.d.ts
