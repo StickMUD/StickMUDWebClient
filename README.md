@@ -71,7 +71,15 @@ Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues),
 
 ## Updating Mudlet Web
 
-Change the version of `@mudlet/mudlet-web` in `package.json`, then install, build and test. The `overrides` there match what Mudlet Web itself is built with. Five keep npm from installing two copies of `@zenfs/core`, which leaves the page black. `dompurify` moves past a known security hole. Compare them with Mudlet Web's `yarn.lock` for the new version.
+Every morning, Dependabot looks for a new release of Mudlet Web and opens a pull request for it (`.github/dependabot.yml`). The Build check then installs, builds and tests the client with it. Nothing merges or goes live by itself. Before merging:
+
+1. Read what changed. Mudlet Web writes no release notes, so compare the two versions, such as https://github.com/Mudlet/mudlet-web/compare/v1.0.0...v1.0.1.
+2. If the build stopped at a patch, the release changed the code that `patches/` fixes. Drop each fix the release has. Make the others again in `node_modules/@mudlet/mudlet-web`, run `npx patch-package @mudlet/mudlet-web`, and push the new file to the pull request.
+3. If the patch still applied, rename its file to the new version.
+4. Compare the `overrides` in `package.json` with Mudlet Web's `yarn.lock` for the new version. They match what Mudlet Web itself is built with. Five keep npm from installing two copies of `@zenfs/core`, which leaves the page black. `dompurify` moves past a known security hole.
+5. Try a build in a browser, at a phone's width too.
+
+To look for a release at once, open the repository's Insights, then Dependency graph, then Dependabot, and choose "Check for updates".
 
 ## Publishing
 
