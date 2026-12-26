@@ -62,7 +62,7 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 `npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds two changes to Mudlet Web 1.0.1:
 
 - It ignores Qt's `image` style, which our interface uses for its icons and portraits ([reported](https://github.com/Mudlet/mudlet-web/issues/512)).
-- `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in.
+- `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in. Its message says "Starting" instead of "Resuming".
 
 Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 

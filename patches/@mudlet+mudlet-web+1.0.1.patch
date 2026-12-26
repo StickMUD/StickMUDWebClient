@@ -1,5 +1,5 @@
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..80da041 100644
+index 5d22bd0..c43d6bd 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -18918,7 +18918,7 @@ function PC({ modules: e, onComplete: t, onCancel: n }) {
@@ -71,6 +71,15 @@ index 5d22bd0..80da041 100644
  	if (e.credentialsLocked) return {
  		kind: "unlock",
  		reason: "read"
+@@ -36200,7 +36219,7 @@ function nF(e) {
+ }
+ var rF = "The game sent an invalid sign-in link; cannot continue.", iF = "Not using your saved sign-in because this connection is not encrypted; please sign in again.";
+ function aF(e) {
+-	return `Resuming your ${tF(e) || e} sign-in with the game.`;
++	return `Starting your ${tF(e) || e} sign-in with the game.`;
+ }
+ var oF = "You'll be signed in automatically next time. Undo this with \"Forget saved sign-in\" in the profile's connection settings.", sF = "Want to stay signed in next time?", cF = "Set up saved logins", lF = "Could not save your sign-in for next time; you may need to sign in again.", uF = "Your saved sign-in has expired; reconnecting so you can sign in again.", dF = "The browser sign-in could not be completed; reconnect to try again.", fF = "Cannot complete the sign-in because the connection is not encrypted.", pF = "Could not log in to the game: it closed the connection without answering. Games commonly do this when the account name or password is wrong.";
+ function mF(e) {
 @@ -67955,6 +67974,7 @@ var u1 = class {
  			attempted: this.attempted,
  			account: t.account,
