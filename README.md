@@ -33,6 +33,7 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | `src/Landing.tsx`, `src/landing.css` | The sign-in page |
 | `src/providers.ts` | The sign-in providers that have a button |
 | `src/site.ts` | The website pages the client links to |
+| `src/waiting.ts` | The provider sign-in that waits for the player |
 | `src/app.tsx`, `src/bridge.ts` | Mudlet Web, and how the sign-in page reaches it |
 | `src/client.css` | Small changes to Mudlet Web's own look |
 | `.env`, `.env.development`, `.env.staging` | The game addresses |
@@ -60,10 +61,11 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 
 ## Fixes to Mudlet Web
 
-`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds two changes to Mudlet Web 1.0.1:
+`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds three changes to Mudlet Web 1.0.1:
 
 - It ignores Qt's `image` style, which our interface uses for its icons and portraits ([reported](https://github.com/Mudlet/mudlet-web/issues/512)).
 - `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in. The line the client prints then says "Starting" instead of "Resuming".
+- A provider sign-in goes on after the connection drops, as "Signing in with a provider" describes below. The brand's `waitingSignIn` keeps what it needs.
 
 Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 
@@ -90,6 +92,8 @@ Copy `dist/` to any folder of an HTTPS site. Every address in the build is relat
 ## Signing in with a provider
 
 A provider's button connects to the game and sends the provider's id with no password (`Char.Login.Credentials`). The game answers with the address of its own sign-in service, and the client opens it in a new tab. If the browser blocks the tab, or the answer takes more than a few seconds, the client offers a link instead. The game does all the checking, so this page never sees a provider's password or token.
+
+A phone drops the game's connection while the provider's page is open, and may unload this page too. So the game sends a code with the address (`resume` in `Char.Login.URL`), and the client keeps it in the tab's `sessionStorage`. When the player comes back, the client connects again and sends the code, and the game goes on with the same sign-in. If the old connection looks open, the client first asks for an answer and waits four seconds for it. The code signs in whoever holds it. It works once, for ten minutes, and the client forgets it as soon as the sign-in ends, the player types something, or the player picks another way to sign in. A game that sends no code leaves the player to start again, as before.
 
 The list in `src/providers.ts` is written by hand. When a provider is added to the game or removed from it, change the list and publish a new build. A button for a provider the game has switched off leads to the game's own menu.
 

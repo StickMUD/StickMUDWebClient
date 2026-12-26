@@ -2,6 +2,7 @@ import type { BrandConfig, ToolbarItem } from '@mudlet/mudlet-web';
 import interfacePin from '../interface.json';
 import { interfaceUrl } from './interface';
 import { SITE } from './site';
+import { waitingSignIn } from './waiting';
 import './client.css';
 
 const REPO = 'https://github.com/StickMUD/StickMUDWebClient';
@@ -58,6 +59,8 @@ export const brand: BrandConfig = {
     }],
     defaultTheme: 'aoe',
 
+    waitingSignIn,
+
     toolbar: {
         // Mudlet Web's own issue tracker isn't where our players' reports go.
         hide: ['reportBug'],
@@ -95,7 +98,10 @@ export const brand: BrandConfig = {
                     kind: 'button',
                     id: 'sign-in',
                     label: 'Back to sign-in',
-                    run: () => window.location.reload(),
+                    run: () => {
+                        waitingSignIn.save(null);
+                        window.location.reload();
+                    },
                 })),
         ],
     },

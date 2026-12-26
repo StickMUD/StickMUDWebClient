@@ -283,3 +283,130 @@ test('changing from a provider to a password sends the password', async ({ page 
     expect(signIns(game.received)[0]).toMatchObject({ account: 'tester', password: 'a-test-password' });
     expect(signIns(game.received)[0].provider).toBeUndefined();
 });
+
+const link = (resume: string) =>
+    `Char.Login.URL {"url":"https://auth.test/start","provider":"discord","nonce":"n","resume":"${resume}"}`;
+
+// Answers the page's next connection, and has the game ask how the player signs in.
+async function nextConnection(dialed: WebSocketRoute[], count: number) {
+    await expect.poll(() => dialed.length, { timeout: 8000 }).toBe(count);
+    const game = gameSpeaks(dialed[count - 1]);
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
+    game.send(ASK);
+    await expect.poll(() => signIns(game.received)).toHaveLength(1);
+    return game;
+}
+
+// A sign-in at Discord whose page the player has yet to finish.
+async function waitingAtProvider(page: Page) {
+    // No tab opens, as when a phone's browser blocks it.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } }));
+    const { dialed, errors } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Discord' }).click();
+    const game = await nextConnection(dialed, 1);
+    game.send(link('n.first'));
+    await expect(page.getByRole('link', { name: 'Open the sign-in page' })).toBeVisible();
+    return { dialed, errors, game };
+}
+
+// What a browser does when the player goes to another tab or app, and back.
+const show = (page: Page, state: 'hidden' | 'visible') => page.evaluate(value => {
+    Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+}, state);
+
+const kept = (page: Page) => page.evaluate(() => sessionStorage.getItem('waiting-sign-in'));
+
+test('a sign-in goes on by itself after a phone drops the connection', async ({ page }) => {
+    const { dialed, errors } = await waitingAtProvider(page);
+    await show(page, 'hidden');
+    await dialed[0].close();
+    // A hidden page would only lose the next connection too.
+    await expect(page.getByRole('button', { name: 'Back to sign-in' })).toBeAttached();
+    await page.waitForTimeout(500);
+    expect(dialed).toHaveLength(1);
+    await show(page, 'visible');
+    const game = await nextConnection(dialed, 2);
+    expect(signIns(game.received)[0]).toMatchObject({ account: '', provider: 'discord', resume: 'n.first' });
+    // The code works once.
+    expect(await kept(page)).toBeNull();
+    // The player isn't done, so the game sends the link again, with a new code.
+    game.send(link('n.second'));
+    await expect.poll(() => kept(page)).toContain('n.second');
+    game.send('Char.Login.Result {"success":"true"}');
+    await expect.poll(() => kept(page)).toBeNull();
+    expect(errors).toEqual([]);
+});
+
+test('a connection that died without a word is replaced when the player returns', async ({ page }) => {
+    const { dialed } = await waitingAtProvider(page);
+    await show(page, 'hidden');
+    await show(page, 'visible');
+    const game = await nextConnection(dialed, 2);
+    expect(signIns(game.received)[0]).toMatchObject({ provider: 'discord', resume: 'n.first' });
+});
+
+test('a connection that still answers is kept when the player returns', async ({ page }) => {
+    const { dialed, game } = await waitingAtProvider(page);
+    await show(page, 'hidden');
+    await show(page, 'visible');
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Ping'))).toBe(true);
+    game.send('Core.Ping ""');
+    await page.waitForTimeout(5000);
+    expect(dialed).toHaveLength(1);
+});
+
+test('a sign-in goes on after the phone has unloaded the page', async ({ page }) => {
+    const { dialed } = await waitingAtProvider(page);
+    await page.reload();
+    const game = await nextConnection(dialed, 2);
+    expect(signIns(game.received)[0]).toMatchObject({ provider: 'discord', resume: 'n.first' });
+});
+
+test('a sign-in the player or the game ended does not go on', async ({ page }) => {
+    const { dialed, game } = await waitingAtProvider(page);
+    const input = page.getByPlaceholder('Enter command…').first();
+    await page.getByLabel('Close', { exact: true }).click();
+    await input.fill('back');
+    await input.press('Enter');
+    expect(await kept(page)).toBeNull();
+    for (const ending of ['Char.Login.Result {"success":"false","message":"Too late."}', 'Core.Goodbye "Login timed out"']) {
+        game.send(link('n.again'));
+        await expect.poll(() => kept(page)).toContain('n.again');
+        game.send(ending);
+        await expect.poll(() => kept(page)).toBeNull();
+    }
+    await dialed[0].close();
+    await page.waitForTimeout(500);
+    expect(dialed).toHaveLength(1);
+});
+
+test('going back to the sign-in page drops the waiting sign-in', async ({ page }) => {
+    const { dialed } = await waitingAtProvider(page);
+    await show(page, 'hidden');
+    await dialed[0].close();
+    await page.getByRole('button', { name: 'Back to sign-in' }).click();
+    await expect(page.getByRole('button', { name: 'Discord' })).toBeVisible();
+    expect(await kept(page)).toBeNull();
+    expect(dialed).toHaveLength(1);
+});
+
+test('another way to sign in replaces the waiting sign-in', async ({ page }) => {
+    const { dialed } = await fakeGame(page);
+    await page.evaluate(() => sessionStorage.setItem('waiting-sign-in',
+        JSON.stringify({ provider: 'discord', resume: 'n.first', until: Date.now() + 60000 })));
+    await page.getByRole('button', { name: 'Steam' }).click();
+    const game = await nextConnection(dialed, 1);
+    expect(signIns(game.received)[0].provider).toBe('steam');
+    expect(signIns(game.received)[0].resume).toBeUndefined();
+});
+
+test('a waiting sign-in that is too old is forgotten', async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem('waiting-sign-in',
+        JSON.stringify({ provider: 'discord', resume: 'n.old', until: Date.now() - 1 })));
+    const { dialed } = await fakeGame(page);
+    await expect(page.getByRole('button', { name: 'Discord' })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(dialed).toHaveLength(0);
+    expect(await kept(page)).toBeNull();
+});
