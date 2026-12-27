@@ -17,10 +17,39 @@ index 917ab6c..9d194fe 100644
       *  profile is created (on first launch, or at first login in `'perLogin'`
       *  mode). The player's later changes in Settings stick: an existing
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..b6463e9 100644
+index 5d22bd0..c7f3b33 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-@@ -14702,7 +14702,7 @@ var Wg = class e {
+@@ -9605,6 +9605,28 @@ function Lf(e) {
+ 	let n = t.toUpperCase(), r = n.length === 1 && n.charCodeAt(0) <= 255 ? n.charCodeAt(0) : t.charCodeAt(0);
+ 	return If(r) ? r : void 0;
+ }
++function mwKeepMenu(e) {
++	let t = e.getBoundingClientRect(), n = window.visualViewport, r = (e, t, n, r, i) => `${Math.max(r, Math.min(e + (e - t), r + i - n))}px`;
++	e.style.left = r(parseFloat(e.style.left), t.left, t.width, n?.offsetLeft ?? 0, n?.width ?? window.innerWidth), e.style.top = r(parseFloat(e.style.top), t.top, t.height, n?.offsetTop ?? 0, n?.height ?? window.innerHeight);
++}
++function mwLongPress(e) {
++	if (!Rf()) return;
++	let t, n = { clientX: 0, clientY: 0 }, r = !1, i = () => {
++		clearTimeout(t), e.style.removeProperty("-webkit-user-select");
++	};
++	e.addEventListener("touchstart", (a) => {
++		if (i(), r = !1, a.touches.length !== 1) return;
++		let { clientX: o, clientY: s } = a.touches[0];
++		n = { clientX: o, clientY: s }, e.style.setProperty("-webkit-user-select", "none"), t = setTimeout(() => {
++			r = !0, e.dispatchEvent(new MouseEvent("contextmenu", { bubbles: !0, cancelable: !0, ...n }));
++		}, 500);
++	}, { passive: !0 }), e.addEventListener("touchmove", (e) => {
++		let t = e.touches[0];
++		(e.touches.length !== 1 || Math.hypot(t.clientX - n.clientX, t.clientY - n.clientY) > 10) && i();
++	}, { passive: !0 }), e.addEventListener("touchend", (e) => {
++		i(), r && e.preventDefault();
++	}), e.addEventListener("touchcancel", i);
++}
+ function Rf() {
+ 	if (typeof navigator > "u") return !1;
+ 	let e = navigator.platform || navigator.userAgentData?.platform || "";
+@@ -14702,14 +14724,14 @@ var Wg = class e {
  				}), p.onClick) {
  					let e = !p.config?.spoiler;
  					e && f.addEventListener("mousedown", (e) => {
@@ -29,7 +58,15 @@ index 5d22bd0..b6463e9 100644
  					}), f.addEventListener("click", (t) => {
  						t.preventDefault(), t.stopPropagation(), !(e && t.detail > 0) && p.onClick(t);
  					});
-@@ -18918,7 +18918,7 @@ function PC({ modules: e, onComplete: t, onCancel: n }) {
+ 				}
+ 				if (f.addEventListener("contextmenu", (e) => {
+ 					e.preventDefault(), e.stopPropagation(), p.onContextMenu?.(e);
+-				}), p.onMouseEnter && f.addEventListener("mouseenter", (e) => {
++				}), p.onContextMenu && mwLongPress(f), p.onMouseEnter && f.addEventListener("mouseenter", (e) => {
+ 					p.onMouseEnter(e);
+ 				}), p.onMouseLeave && f.addEventListener("mouseleave", (e) => {
+ 					p.onMouseLeave(e);
+@@ -18918,7 +18940,7 @@ function PC({ modules: e, onComplete: t, onCancel: n }) {
  //#region src/utils/sessionCredentials.ts
  var FC = /* @__PURE__ */ new Map(), IC;
  function LC(e, t) {
@@ -38,7 +75,7 @@ index 5d22bd0..b6463e9 100644
  }
  function RC(e) {
  	return FC.get(e);
-@@ -18932,7 +18932,8 @@ function BC(e) {
+@@ -18932,7 +18954,8 @@ function BC(e) {
  	let t = RC(e);
  	if (t) return {
  		account: t.account,
@@ -48,7 +85,7 @@ index 5d22bd0..b6463e9 100644
  	};
  	let n = L.getState().connections.find((t) => t.id === e);
  	return {
-@@ -32023,7 +32024,7 @@ function nM(e) {
+@@ -32023,7 +32046,7 @@ function nM(e) {
  }
  function rM(e) {
  	let t = {}, n = {};
@@ -57,7 +94,7 @@ index 5d22bd0..b6463e9 100644
  		if (r === "qproperty-alignment") {
  			Object.assign(t, sN(i));
  			continue;
-@@ -32480,7 +32481,7 @@ function BM(e, t, n, r, i) {
+@@ -32480,7 +32503,7 @@ function BM(e, t, n, r, i) {
  }
  function VM(e, t = !1) {
  	let n = [], r = t ? " !important" : "";
@@ -66,7 +103,7 @@ index 5d22bd0..b6463e9 100644
  		if (t === "qproperty-alignment") {
  			for (let [e, t] of Object.entries(sN(i))) n.push(`${e.replace(/[A-Z]/g, (e) => "-" + e.toLowerCase())}: ${t}${r}`);
  			continue;
-@@ -32533,6 +32534,18 @@ function KM(e) {
+@@ -32533,6 +32556,18 @@ function KM(e) {
  	return t;
  }
  var qM = /^border-(top|right|bottom|left)$/, JM = /^border-(top|right|bottom|left)-width$/, YM = /^border(-(top|right|bottom|left))?(-(style|color))?$/, XM = /^padding-(top|right|bottom|left)$/;
@@ -85,7 +122,7 @@ index 5d22bd0..b6463e9 100644
  function ZM(e) {
  	let t = -1;
  	for (let n = e.length - 1; n >= 0; n--) if (e[n].key === "border-image" && /\burl\(/i.test(e[n].val)) {
-@@ -36103,9 +36116,12 @@ function KP(e) {
+@@ -36103,9 +36138,12 @@ function KP(e) {
  	}
  	if (r !== "http:" && r !== "https:") return null;
  	let i = typeof t.provider == "string" && t.provider.trim() ? t.provider.trim().toLowerCase() : void 0;
@@ -99,7 +136,7 @@ index 5d22bd0..b6463e9 100644
  	} : { url: n };
  }
  function qP(e, t) {
-@@ -36139,6 +36155,13 @@ function XP(e) {
+@@ -36139,6 +36177,13 @@ function XP(e) {
  	} : { kind: "decline" };
  }
  function ZP(e) {
@@ -113,7 +150,7 @@ index 5d22bd0..b6463e9 100644
  	if (e.credentialsLocked) return {
  		kind: "unlock",
  		reason: "read"
-@@ -36199,8 +36222,8 @@ function nF(e) {
+@@ -36199,8 +36244,8 @@ function nF(e) {
  	return t ? `Opening your browser to sign in with ${t}. Complete the login there, then return here.` : "Opening your browser to sign in. Complete the login there, then return here.";
  }
  var rF = "The game sent an invalid sign-in link; cannot continue.", iF = "Not using your saved sign-in because this connection is not encrypted; please sign in again.";
@@ -124,7 +161,7 @@ index 5d22bd0..b6463e9 100644
  }
  var oF = "You'll be signed in automatically next time. Undo this with \"Forget saved sign-in\" in the profile's connection settings.", sF = "Want to stay signed in next time?", cF = "Set up saved logins", lF = "Could not save your sign-in for next time; you may need to sign in again.", uF = "Your saved sign-in has expired; reconnecting so you can sign in again.", dF = "The browser sign-in could not be completed; reconnect to try again.", fF = "Cannot complete the sign-in because the connection is not encrypted.", pF = "Could not log in to the game: it closed the connection without answering. Games commonly do this when the account name or password is wrong.";
  function mF(e) {
-@@ -36885,7 +36908,8 @@ var BF = class {
+@@ -36885,7 +36930,8 @@ var BF = class {
  		if (n === "char.login.default") {
  			let e = GP(t, this.gameTransportSecure);
  			this.charLoginVersion = e.version, this.eventBus.emit("charLogin.request", e);
@@ -134,7 +171,7 @@ index 5d22bd0..b6463e9 100644
  		else if (n === "char.login.token") {
  			let e = qP(t, this.gameTransportSecure);
  			if (!e) {
-@@ -36915,10 +36939,11 @@ var BF = class {
+@@ -36915,10 +36961,11 @@ var BF = class {
  			...this.charLoginCommonFields(r)
  		}), !0);
  	}
@@ -147,7 +184,7 @@ index 5d22bd0..b6463e9 100644
  			...this.charLoginCommonFields(n)
  		});
  	}
-@@ -37559,8 +37584,8 @@ var oI = class {
+@@ -37559,8 +37606,8 @@ var oI = class {
  	sendCharLoginReconnect(e, t, n, r = !1) {
  		return this.client?.sendCharLoginReconnect(e, t, n, r) ?? !1;
  	}
@@ -158,7 +195,25 @@ index 5d22bd0..b6463e9 100644
  	}
  	sendCharLoginAuthCode(e, t = !1) {
  		return this.client?.sendCharLoginAuthCode(e, t) ?? !1;
-@@ -67898,13 +67923,45 @@ var u1 = class {
+@@ -41685,7 +41732,7 @@ function vz(e, t, n, r) {
+ 			e.stopPropagation(), i.remove(), r(t);
+ 		}), i.appendChild(n);
+ 	}
+-	document.body.appendChild(i);
++	document.body.appendChild(i), mwKeepMenu(i);
+ 	let a = (e) => {
+ 		i.contains(e.target) || (i.remove(), document.removeEventListener("mousedown", a));
+ 	};
+@@ -44021,7 +44068,7 @@ var dV = class n {
+ 				}), s.addEventListener("mousedown", (t) => {
+ 					t.stopPropagation(), a.remove(), r(e);
+ 				}), a.appendChild(s);
+-			}), document.body.appendChild(a);
++			}), document.body.appendChild(a), mwKeepMenu(a);
+ 			let o = (e) => {
+ 				a.contains(e.target) || (a.remove(), document.removeEventListener("mousedown", o));
+ 			};
+@@ -67898,13 +67945,45 @@ var u1 = class {
  	setTimer;
  	clearTimer;
  	constructor(e) {
@@ -206,7 +261,7 @@ index 5d22bd0..b6463e9 100644
  	}
  	userDisconnecting() {
  		this.unanswered = !1;
-@@ -67913,7 +67970,7 @@ var u1 = class {
+@@ -67913,7 +67992,7 @@ var u1 = class {
  		this.unanswered = !1;
  	}
  	dispose() {
@@ -215,7 +270,7 @@ index 5d22bd0..b6463e9 100644
  	}
  	resetSocket() {
  		this.generation++, this.cancelOAuthFlow(), this.withdrawOffer(), this.clearPendingAttempt(), this.clearReconnectDeadline(), this.attempted = !1, this.declined = !1, this.vaultDeclined = !1, this.vaultPending = !1, this.unanswered = !1, this.signInOffered = !1, this.reconnectAttempted = !1, this.resumeAttempted = !1, this.oauthAttempted = !1, this.caps = null, this.lastLoginAttempt = null, this.lastAttemptAt = null, this.resetAttempt();
-@@ -67947,7 +68004,7 @@ var u1 = class {
+@@ -67947,7 +68026,7 @@ var u1 = class {
  		let e = this.caps ?? {
  			version: 1,
  			methods: []
@@ -224,7 +279,7 @@ index 5d22bd0..b6463e9 100644
  		return {
  			version: e.version,
  			methods: e.methods,
-@@ -67955,6 +68012,8 @@ var u1 = class {
+@@ -67955,6 +68034,8 @@ var u1 = class {
  			attempted: this.attempted,
  			account: t.account,
  			password: t.password,
@@ -233,7 +288,7 @@ index 5d22bd0..b6463e9 100644
  			credentialsLocked: !this.vaultDeclined && this.opts.vault.needsUnlock(),
  			storageLocked: e.version >= 2 && !this.vaultDeclined && !this.storeDeclined && this.opts.vault.locked(),
  			signIn: e.version >= 2 ? this.opts.vault.signIn() : void 0,
-@@ -67999,7 +68058,7 @@ var u1 = class {
+@@ -67999,7 +68080,7 @@ var u1 = class {
  				return;
  			}
  			case "resume":
@@ -242,7 +297,7 @@ index 5d22bd0..b6463e9 100644
  				return;
  			case "oauth":
  				this.oauthAttempted = !0, this.startOAuthFlow();
-@@ -68025,7 +68084,7 @@ var u1 = class {
+@@ -68025,7 +68106,7 @@ var u1 = class {
  		this.declined = !0, this.opts.session.sendCharLoginCredentials(void 0, void 0, this.tokenStorage);
  	}
  	result(e) {
@@ -251,7 +306,7 @@ index 5d22bd0..b6463e9 100644
  			if (this.awaitingReconnectResult = !1, this.clearReconnectDeadline(), e.success) return;
  			this.tokenRejected_();
  			return;
-@@ -68073,10 +68132,14 @@ var u1 = class {
+@@ -68073,10 +68154,14 @@ var u1 = class {
  			this.opts.ui.post("WARN", rF);
  			return;
  		}
@@ -267,7 +322,7 @@ index 5d22bd0..b6463e9 100644
  		});
  	}
  	offer(e) {
-@@ -68089,7 +68152,8 @@ var u1 = class {
+@@ -68089,7 +68174,8 @@ var u1 = class {
  		this.offerFlow === "server" && this.withdrawOffer();
  	}
  	playerInput() {

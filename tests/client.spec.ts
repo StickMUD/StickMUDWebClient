@@ -161,6 +161,35 @@ for (const { platform, runs } of [{ platform: 'MacIntel', runs: false }, { platf
     });
 }
 
+// An iPhone sends no contextmenu event for a long press, and neither does a touch made this way.
+test('a long press opens a link\'s menu, inside the window, and does not run the link', async ({ browser }) => {
+    const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } });
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'platform', { get: () => 'iPhone' });
+    });
+    const { dialed } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    let sent = '';
+    dialed[0].onMessage(message => { sent += message.toString('latin1'); });
+    await expect(page.getByPlaceholder('Enter command…').first()).toBeVisible();
+    const config = encodeURIComponent(JSON.stringify({ menu: [{ 'Examine the lamp closely': 'send:examine-it' }] }));
+    dialed[0].send(Buffer.from(`${'.'.repeat(20)}\x1b]8;;send:the-link?config=${config}\x1b\\LampLink\x1b]8;;\x1b\\\r\n`));
+    const box = (await page.getByText('LampLink').first().boundingBox())!;
+    expect(box.x).toBeGreaterThan(200); // On the first row, near the right edge.
+    const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
+    const item = page.getByText('Examine the lamp closely');
+    await expect(item).toBeInViewport({ ratio: 1 });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await item.tap();
+    await expect.poll(() => sent).toContain('examine-it');
+    expect(sent).not.toContain('the-link');
+    await expect(item).toHaveCount(0);
+    await page.close();
+});
+
 test('a picture set with a Qt image style shows on its label', async ({ page }) => {
     await fakeGame(page);
     await page.getByRole('button', { name: 'Show me the choices' }).click();
