@@ -17,7 +17,7 @@ index 917ab6c..9d194fe 100644
       *  profile is created (on first launch, or at first login in `'perLogin'`
       *  mode). The player's later changes in Settings stick: an existing
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..b165b9d 100644
+index 5d22bd0..c7f3b33 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -9605,6 +9605,28 @@ function Lf(e) {
@@ -25,8 +25,8 @@ index 5d22bd0..b165b9d 100644
  	return If(r) ? r : void 0;
  }
 +function mwKeepMenu(e) {
-+	let t = e.getBoundingClientRect();
-+	e.style.left = `${Math.max(0, Math.min(t.left, window.innerWidth - t.width))}px`, e.style.top = `${Math.max(0, Math.min(t.top, window.innerHeight - t.height))}px`;
++	let t = e.getBoundingClientRect(), n = window.visualViewport, r = (e, t, n, r, i) => `${Math.max(r, Math.min(e + (e - t), r + i - n))}px`;
++	e.style.left = r(parseFloat(e.style.left), t.left, t.width, n?.offsetLeft ?? 0, n?.width ?? window.innerWidth), e.style.top = r(parseFloat(e.style.top), t.top, t.height, n?.offsetTop ?? 0, n?.height ?? window.innerHeight);
 +}
 +function mwLongPress(e) {
 +	if (!Rf()) return;

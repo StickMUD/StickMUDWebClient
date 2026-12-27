@@ -174,8 +174,9 @@ test('a long press opens a link\'s menu, inside the window, and does not run the
     dialed[0].onMessage(message => { sent += message.toString('latin1'); });
     await expect(page.getByPlaceholder('Enter command…').first()).toBeVisible();
     const config = encodeURIComponent(JSON.stringify({ menu: [{ 'Examine the lamp closely': 'send:examine-it' }] }));
-    dialed[0].send(Buffer.from(`${'.'.repeat(30)}\x1b]8;;send:the-link?config=${config}\x1b\\LampLink\x1b]8;;\x1b\\\r\n`));
+    dialed[0].send(Buffer.from(`${'.'.repeat(20)}\x1b]8;;send:the-link?config=${config}\x1b\\LampLink\x1b]8;;\x1b\\\r\n`));
     const box = (await page.getByText('LampLink').first().boundingBox())!;
+    expect(box.x).toBeGreaterThan(200); // On the first row, near the right edge.
     const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const touch = await page.context().newCDPSession(page);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
