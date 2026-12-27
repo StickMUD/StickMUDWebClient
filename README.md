@@ -61,12 +61,13 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 
 ## Fixes to Mudlet Web
 
-`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds four changes to Mudlet Web 1.0.1:
+`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds five changes to Mudlet Web 1.0.1:
 
 - It ignores Qt's `image` style, which our interface uses for its icons and portraits ([reported](https://github.com/Mudlet/mudlet-web/issues/512)).
 - `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in. The line the client prints then says "Starting" instead of "Resuming".
 - A provider sign-in goes on after the connection drops, as "Signing in with a provider" describes below. The brand's `waitingSignIn` keeps what it needs.
-- On a Mac, a Control-click on a link opens its menu without also running the link.
+- On a Mac, a Control-click on a link opens its menu without also running the link ([sent to Mudlet Web](https://github.com/Mudlet/mudlet-web/pull/513)).
+- On an iPhone or iPad, a long press on a link opens its menu, and a link's menu stays inside the window.
 
 Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 
