@@ -190,6 +190,23 @@ test('a long press opens a link\'s menu, inside the window, and does not run the
     await page.close();
 });
 
+// Android's keyboard covers the page unless the page asks to be made shorter. No
+// real keyboard opens here, so the test checks the request, then shortens the page.
+test('the command line stays in view above an on-screen keyboard', async ({ browser }) => {
+    const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 800 } });
+    await fakeGame(page);
+    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /interactive-widget=resizes-content/);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    const input = page.getByPlaceholder('Enter command…').first();
+    await input.tap();
+    await input.pressSequentially('say hel');
+    await page.setViewportSize({ width: 1280, height: 380 });
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('say hel');
+    await page.close();
+});
+
 test('a picture set with a Qt image style shows on its label', async ({ page }) => {
     await fakeGame(page);
     await page.getByRole('button', { name: 'Show me the choices' }).click();
