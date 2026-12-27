@@ -317,6 +317,11 @@ test('each provider has a button and the id the game knows it by', async ({ page
     await expect(page.getByRole('group', { name: 'Sign in with' }).getByRole('button'))
         .toHaveText([...providers.map(({ name }) => name), 'Character name and password']);
     expect(providers.map(({ id, name }) => name.toLowerCase() === id)).not.toContain(false);
+    for (const { name } of providers) {
+        const logo = page.getByRole('button', { name, exact: true }).locator('svg');
+        await expect(logo).toBeVisible();
+        await expect(logo).toHaveAttribute('aria-hidden', 'true');
+    }
 });
 
 test('changing from a provider to a password sends the password', async ({ page }) => {

@@ -113,6 +113,9 @@
     margin-top: 0.6rem;
 }
 .banner-providers button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     min-height: 2.75rem;
     padding: 0.4rem 0.75rem;
     border: 1px solid var(--edge);
@@ -120,6 +123,7 @@
     color: var(--ink);
     text-align: left;
 }
+.banner-providers svg { flex: none; }
 .banner-providers button:hover { border-color: var(--ink); }
 .banner-providers .button-game-login { grid-column: 1 / -1; }
 .banner-new p { margin: 0.25rem 0 0.85rem; color: var(--dim); }

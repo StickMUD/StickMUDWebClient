@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useClientState, type Client } from './bridge';
+import { ProviderLogo } from './ProviderLogo';
 import { providers } from './providers';
 import { SITE_PAGES } from './site';
 import { waitingSignIn } from './waiting';
@@ -118,6 +119,7 @@ export function Landing() {
                                         type="button"
                                         onClick={() => ask(ready => ready.enter({ provider: id }))}
                                     >
+                                        <ProviderLogo id={id} />
                                         {label}
                                     </button>
                                 ))}

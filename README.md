@@ -32,6 +32,7 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | `src/main.tsx` | The start: the sign-in page first, Mudlet Web behind it |
 | `src/Landing.tsx`, `src/landing.css` | The sign-in page |
 | `src/providers.ts` | The sign-in providers that have a button |
+| `src/ProviderLogo.tsx` | Their logos |
 | `src/site.ts` | The website pages the client links to |
 | `src/waiting.ts` | The provider sign-in that waits for the player |
 | `src/app.tsx`, `src/bridge.ts` | Mudlet Web, and how the sign-in page reaches it |
@@ -105,7 +106,7 @@ A provider's button connects to the game and sends the provider's id with no pas
 
 A phone drops the game's connection while the provider's page is open, and may unload this page too. So the game sends a code with the address (`resume` in `Char.Login.URL`), and the client keeps it in the tab's `sessionStorage`. When the player comes back, the client connects again and sends the code, and the game goes on with the same sign-in. If the old connection looks open, the client first asks for an answer and waits four seconds for it. The code signs in whoever holds it. It works once, for ten minutes, and the client forgets it as soon as the sign-in ends, the player types something, or the player picks another way to sign in. A game that sends no code leaves the player to start again, as before.
 
-The list in `src/providers.ts` is written by hand. When a provider is added to the game or removed from it, change the list and publish a new build. A button for a provider the game has switched off leads to the game's own menu.
+The list in `src/providers.ts` is written by hand. When a provider is added to the game or removed from it, change the list, add its logo in `src/ProviderLogo.tsx`, and publish a new build. A button for a provider the game has switched off leads to the game's own menu.
 
 ## Passwords
 
