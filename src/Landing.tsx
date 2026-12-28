@@ -110,6 +110,14 @@ export function Landing() {
                     </form>
                 ) : (
                     <>
+                        <section className="banner-new" aria-labelledby="new-here">
+                            <h2 id="new-here">New here?</h2>
+                            <p>Create a character or look around as a guest.</p>
+                            <button type="button" className="button-menu" onClick={() => ask(ready => ready.enter())}>
+                                Show me the choices
+                            </button>
+                        </section>
+
                         <div className="banner-providers" role="group" aria-labelledby="providers">
                             <h2 id="providers">Sign in with</h2>
                             <div>
@@ -133,14 +141,6 @@ export function Landing() {
                                 </button>
                             </div>
                         </div>
-
-                        <section className="banner-new" aria-labelledby="new-here">
-                            <h2 id="new-here">New here?</h2>
-                            <p>Create a character or look around as a guest.</p>
-                            <button type="button" className="button-menu" onClick={() => ask(ready => ready.enter())}>
-                                Show me the choices
-                            </button>
-                        </section>
                     </>
                 )}
 
