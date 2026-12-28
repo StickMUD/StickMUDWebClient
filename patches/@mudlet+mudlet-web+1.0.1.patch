@@ -23,7 +23,7 @@ index 917ab6c..bf75e9e 100644
       *  profile is created (on first launch, or at first login in `'perLogin'`
       *  mode). The player's later changes in Settings stick: an existing
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..5a3fbba 100644
+index 5d22bd0..bfe6edb 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -9605,6 +9605,28 @@ function Lf(e) {
@@ -238,7 +238,28 @@ index 5d22bd0..5a3fbba 100644
  		let a = () => this.fetchViaProxy(r, n, t, i);
  		if (r && i && this.isProxied(i)) return a();
  		let o = (t.method ?? "GET").toUpperCase();
-@@ -67898,13 +67946,45 @@ var u1 = class {
+@@ -54013,6 +54061,11 @@ var WK = class e {
+ 		}
+ 	}
+ 	mapDownloadRunning = !1;
++	// The first map the game offers downloads by itself, if the profile's map has no rooms. A stored map that could not be read looks empty, and is left alone.
++	downloadOfferedMapOnce() {
++		let { windows: e } = this.session, t = L.getState();
++		!e.mmpMapLocation || t.connectionProfile[this.connectionId]?.offeredMapDecided || this.mapDownloadRunning || e.getMapLoadProgress() || e.lastMapLoadError || (t.patchConnectionProfile(this.connectionId, { offeredMapDecided: !0 }), e.mapStore.isEmpty() && this.downloadMap());
++	}
+ 	async downloadMap(e) {
+ 		if (this.mapDownloadRunning) return this.session.events.emit("message", MK("a map download is already in progress — wait for it to complete before retrying"), "info", Date.now()), !1;
+ 		let t = e || this.session.windows.mmpMapLocation;
+@@ -55375,7 +55428,7 @@ var WK = class e {
+ 			for (let t of e.split(".")) r += `.${t}`, this.emit(r, [n]);
+ 			if (e.toLowerCase() === "client.map") {
+ 				let e = cK(t);
+-				e && this.session.windows.setMmpMapLocation(e);
++				e && this.session.windows.setMmpMapLocation(e), this.downloadOfferedMapOnce();
+ 			}
+ 			let i = e.toLowerCase();
+ 			if (i === "client.media" || i.startsWith("client.media.")) {
+@@ -67898,13 +67951,45 @@ var u1 = class {
  	setTimer;
  	clearTimer;
  	constructor(e) {
@@ -286,7 +307,7 @@ index 5d22bd0..5a3fbba 100644
  	}
  	userDisconnecting() {
  		this.unanswered = !1;
-@@ -67913,7 +67993,7 @@ var u1 = class {
+@@ -67913,7 +67998,7 @@ var u1 = class {
  		this.unanswered = !1;
  	}
  	dispose() {
@@ -295,7 +316,7 @@ index 5d22bd0..5a3fbba 100644
  	}
  	resetSocket() {
  		this.generation++, this.cancelOAuthFlow(), this.withdrawOffer(), this.clearPendingAttempt(), this.clearReconnectDeadline(), this.attempted = !1, this.declined = !1, this.vaultDeclined = !1, this.vaultPending = !1, this.unanswered = !1, this.signInOffered = !1, this.reconnectAttempted = !1, this.resumeAttempted = !1, this.oauthAttempted = !1, this.caps = null, this.lastLoginAttempt = null, this.lastAttemptAt = null, this.resetAttempt();
-@@ -67947,7 +68027,7 @@ var u1 = class {
+@@ -67947,7 +68032,7 @@ var u1 = class {
  		let e = this.caps ?? {
  			version: 1,
  			methods: []
@@ -304,7 +325,7 @@ index 5d22bd0..5a3fbba 100644
  		return {
  			version: e.version,
  			methods: e.methods,
-@@ -67955,6 +68035,8 @@ var u1 = class {
+@@ -67955,6 +68040,8 @@ var u1 = class {
  			attempted: this.attempted,
  			account: t.account,
  			password: t.password,
@@ -313,7 +334,7 @@ index 5d22bd0..5a3fbba 100644
  			credentialsLocked: !this.vaultDeclined && this.opts.vault.needsUnlock(),
  			storageLocked: e.version >= 2 && !this.vaultDeclined && !this.storeDeclined && this.opts.vault.locked(),
  			signIn: e.version >= 2 ? this.opts.vault.signIn() : void 0,
-@@ -67999,7 +68081,7 @@ var u1 = class {
+@@ -67999,7 +68086,7 @@ var u1 = class {
  				return;
  			}
  			case "resume":
@@ -322,7 +343,7 @@ index 5d22bd0..5a3fbba 100644
  				return;
  			case "oauth":
  				this.oauthAttempted = !0, this.startOAuthFlow();
-@@ -68025,7 +68107,7 @@ var u1 = class {
+@@ -68025,7 +68112,7 @@ var u1 = class {
  		this.declined = !0, this.opts.session.sendCharLoginCredentials(void 0, void 0, this.tokenStorage);
  	}
  	result(e) {
@@ -331,7 +352,7 @@ index 5d22bd0..5a3fbba 100644
  			if (this.awaitingReconnectResult = !1, this.clearReconnectDeadline(), e.success) return;
  			this.tokenRejected_();
  			return;
-@@ -68073,10 +68155,14 @@ var u1 = class {
+@@ -68073,10 +68160,14 @@ var u1 = class {
  			this.opts.ui.post("WARN", rF);
  			return;
  		}
@@ -347,7 +368,7 @@ index 5d22bd0..5a3fbba 100644
  		});
  	}
  	offer(e) {
-@@ -68089,7 +68175,8 @@ var u1 = class {
+@@ -68089,7 +68180,8 @@ var u1 = class {
  		this.offerFlow === "server" && this.withdrawOffer();
  	}
  	playerInput() {
