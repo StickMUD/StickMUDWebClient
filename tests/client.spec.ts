@@ -1,4 +1,4 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type Route, type WebSocketRoute } from '@playwright/test';
 import { providers } from '../src/providers';
 import { SITE, SITE_PAGES } from '../src/site';
 
@@ -231,6 +231,143 @@ test('a picture set with a Qt image style shows on its label', async ({ page }) 
         .map(element => getComputedStyle(element))
         .filter(style => style.backgroundImage.includes('/icons/bad.svg'))
         .map(style => style.backgroundPosition))).toContain('0% 50%');
+});
+
+// Signed out and playing, with Mudlet's own functions open to the command line.
+async function commandLine(page: Page) {
+    await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    const input = page.getByPlaceholder('Enter command…').first();
+    return async (lua: string) => {
+        await input.fill(`lua ${lua}`);
+        await input.press('Enter');
+    };
+}
+
+test('a failed request to the supporter service goes to no proxy', async ({ page }) => {
+    const proxied: string[] = [];
+    let direct = 0;
+    await page.route('https://web-proxy.mudlet.org/**', route => { proxied.push(route.request().url()); return route.abort(); });
+    await page.route('https://supporters.stickmud.com/**', route => { direct++; return route.abort(); });
+    const lua = await commandLine(page);
+    for (const event of ['sysGetHttpError', 'sysPutHttpError', 'sysPostHttpError']) {
+        await lua(`registerAnonymousEventHandler("${event}", function(_, _, url) echo("\\nfailed " .. url .. "\\n") end)`);
+    }
+    const pass = '{ Authorization = "Bearer a-test-pass" }';
+    await lua(`getHTTP("https://supporters.stickmud.com/look#1", ${pass})`);
+    await lua(`putHTTP("{}", "https://supporters.stickmud.com/look#2", ${pass})`);
+    // A POST can go to the proxy before it is ever tried directly.
+    await lua(`postHTTP("{}", "https://supporters.stickmud.com/look#3", ${pass})`);
+    await expect.poll(() => direct).toBeGreaterThanOrEqual(3);
+    // The script hears of each failure.
+    for (const number of [1, 2, 3]) {
+        await expect(page.getByText(`failed https://supporters.stickmud.com/look#${number}`).first()).toBeVisible();
+    }
+    // Another host shows that the proxy would have been asked by now.
+    await page.route('https://example.test/**', route => route.abort());
+    await lua('getHTTP("https://example.test/x")');
+    await expect.poll(() => proxied.join()).toContain('example.test');
+    expect(proxied.filter(url => url.includes('stickmud.com'))).toEqual([]);
+});
+
+test('an answer from the supporter service keeps the fragment of its address', async ({ page }) => {
+    await page.route('https://supporters.stickmud.com/**', route => route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        body: '{}',
+    }));
+    const lua = await commandLine(page);
+    await lua('registerAnonymousEventHandler("sysGetHttpDone", function(_, url) echo("\\nanswered " .. url .. "\\n") end)');
+    await lua('getHTTP("https://supporters.stickmud.com/tiers#7")');
+    await expect(page.getByText('answered https://supporters.stickmud.com/tiers#7').first()).toBeVisible();
+});
+
+const BRANNOC = 'b0'.repeat(16), HILD = '41'.repeat(16), TAMSIN = '7a'.repeat(16);
+
+// Plays as Tamsin, in a game that leaves looks to the supporter service.
+async function playWithService(page: Page, answer: (route: Route, path: string) => Promise<void>) {
+    const elsewhere: string[] = [];
+    await page.route('https://web-proxy.mudlet.org/**', route => { elsewhere.push(route.request().url()); return route.abort(); });
+    await page.route('https://supporters.stickmud.com/**', route => answer(route, new URL(route.request().url()).pathname));
+    const { dialed, errors } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    const game = gameSpeaks(dialed[0]);
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
+    const input = page.getByPlaceholder('Enter command…').first();
+    const lua = async (code: string) => {
+        await input.fill(`lua ${code}`);
+        await input.press('Enter');
+    };
+    // Asks again until it is so, and each time under a new number, as old answers stay on screen.
+    let tries = 0;
+    const holds = (condition: string) => expect(async () => {
+        const mark = `check ${++tries}`;
+        await lua(`echo("\\n${mark} " .. tostring(${condition}) .. "\\n")`);
+        await expect(page.getByText(`${mark} true`).first()).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    game.send('Char.Name {"name":"Tamsin","fullname":"Tamsin"}');
+    game.send(`Char.Look {"id":"${TAMSIN}","url":"https://supporters.stickmud.com"}`);
+    return { game, lua, holds, errors, elsewhere };
+}
+
+const answerJson = (route: Route, body: unknown) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body),
+});
+
+const player = (name: string, id: string) => ({ name, id, level: 50, race: 'dwarf', guild: 'fighter', gender: 'male',
+    coder: 0, afk: 0, opt_in_pk: 0, exprate_hour: 0 });
+
+test('the Players panel shows the words from the supporter service, and keeps them when it fails', async ({ page }) => {
+    const asked: string[] = [];
+    let works = true;
+    const { game, lua, holds, errors, elsewhere } = await playWithService(page, async (route, path) => {
+        if (path !== '/looks') return route.abort();
+        asked.push(new URL(route.request().url()).searchParams.get('ids') ?? '');
+        if (!works) return route.abort();
+        return answerJson(route, { looks: { [BRANNOC]: { marks: ['heart'], flair: {}, words: 'The forge is lit' } } });
+    });
+    await lua('StickMUD.panels.open("players")');
+    game.send(`Game.Players.List ${JSON.stringify([player('brannoc', BRANNOC)])}`);
+    await expect(page.getByText('The forge is lit').first()).toBeVisible();
+    expect(asked[0]).toContain(BRANNOC);
+    works = false;
+    // Somebody new is asked for at once.
+    game.send(`Game.Players.List ${JSON.stringify([player('brannoc', BRANNOC), player('hild', HILD)])}`);
+    await expect.poll(() => asked.at(-1)).toContain(HILD);
+    await expect(page.getByText('Hild').first()).toBeVisible();
+    // The failure has reached the interface.
+    await holds('StickMUD.looks.current == nil');
+    await expect(page.getByText('The forge is lit').first()).toBeVisible();
+    expect(elsewhere).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
+test("a player's own look is read and saved at the supporter service, with a pass from the game", async ({ page }) => {
+    const look = { tier: 'Friend', choices: { card: 'gold' }, words: '', shown: true, words_blocked: false };
+    const requests: string[] = [];
+    const { game, lua, holds, errors, elsewhere } = await playWithService(page, async (route, path) => {
+        if (path === '/tiers') {
+            return answerJson(route, { tiers: [{ name: 'Friend', description: 'A heart.' }], marks: { heart: 'Friend' },
+                parts: { card: { gold: null, fire: null } }, defaults: { card: 'gold' }, links: [], lasting: 'Friend' });
+        }
+        if (path !== '/look') return answerJson(route, { looks: {} });
+        const request = route.request();
+        requests.push(`${request.method()} ${request.headers().authorization} ${request.postData() ?? ''}`.trim());
+        if (request.method() === 'PUT') Object.assign(look, request.postDataJSON());
+        return answerJson(route, look);
+    });
+    await lua('StickMUD.panels.open("flair")');
+    await expect.poll(() => game.received).toContainEqual(expect.stringMatching(/^Char\.Look\.Edit/));
+    game.send('Char.Look.Pass {"token":"a-test-pass","expires_in":900}');
+    await expect.poll(() => requests).toEqual(['GET Bearer a-test-pass']);
+    await holds('StickMUD.state.flair ~= nil');
+    await lua('StickMUD.looks.save({ words = "Gone fishing" })');
+    await expect(page.getByText('Saved. Others can see your old look').first()).toBeVisible();
+    expect(requests.slice(1)).toEqual(['PUT Bearer a-test-pass {"words":"Gone fishing"}']);
+    expect(elsewhere).toEqual([]);
+    expect(errors).toEqual([]);
 });
 
 test('the sign-in page works before the rest of the client has loaded', async ({ page }) => {

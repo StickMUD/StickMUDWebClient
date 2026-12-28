@@ -1,11 +1,17 @@
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts b/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
-index 917ab6c..9d194fe 100644
+index 917ab6c..bf75e9e 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
-@@ -249,6 +249,13 @@ export interface BrandConfig {
+@@ -249,6 +249,19 @@ export interface BrandConfig {
      toolbar?: BrandToolbarConfig;
      /** Custom landing screen replacing the stock connection picker. */
      Landing?: ComponentType<LandingProps>;
++    /** Addresses a script's HTTP requests (`getHTTP`, `postHTTP` and so on)
++     *  and `downloadFile` never send through the proxy: each is tried directly
++     *  and only directly, so its headers reach no third party. Without it, a
++     *  failed request is sent again, with its headers, through the proxy.
++     *  Package, map and media downloads don't ask it. */
++    neverProxy?: (url: URL) => boolean;
 +    /** Where a provider sign-in that waits for the player is kept, so that a
 +     *  new connection can go on with it. Unset = it ends with the connection.
 +     *  Only a game that sends `resume` in `Char.Login.URL` supports it. */
@@ -17,7 +23,7 @@ index 917ab6c..9d194fe 100644
       *  profile is created (on first launch, or at first login in `'perLogin'`
       *  mode). The player's later changes in Settings stick: an existing
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..c7f3b33 100644
+index 5d22bd0..5486bfa 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -9605,6 +9605,28 @@ function Lf(e) {
@@ -213,7 +219,17 @@ index 5d22bd0..c7f3b33 100644
  			let o = (e) => {
  				a.contains(e.target) || (a.remove(), document.removeEventListener("mousedown", o));
  			};
-@@ -67898,13 +67945,45 @@ var u1 = class {
+@@ -48438,7 +48485,8 @@ var $U = 100, eW = 5 * 6e4, tW = "X-Mudlet-Proxy-Error", nW = "X-Mudlet-Final-Ur
+ 	}
+ 	async fetchWithFallback(e, t) {
+ 		let n = JU(e), r = uW(this.proxyUrlGetter()), i = pW(n);
+-		new Request(n, t);
++		let u = new Request(n, t);
++		if (g().neverProxy?.(new URL(u.url))) return fetch(n, t);
+ 		let a = () => this.fetchViaProxy(r, n, t, i);
+ 		if (r && i && this.isProxied(i)) return a();
+ 		let o = (t.method ?? "GET").toUpperCase();
+@@ -67898,13 +67946,45 @@ var u1 = class {
  	setTimer;
  	clearTimer;
  	constructor(e) {
@@ -261,7 +277,7 @@ index 5d22bd0..c7f3b33 100644
  	}
  	userDisconnecting() {
  		this.unanswered = !1;
-@@ -67913,7 +67992,7 @@ var u1 = class {
+@@ -67913,7 +67993,7 @@ var u1 = class {
  		this.unanswered = !1;
  	}
  	dispose() {
@@ -270,7 +286,7 @@ index 5d22bd0..c7f3b33 100644
  	}
  	resetSocket() {
  		this.generation++, this.cancelOAuthFlow(), this.withdrawOffer(), this.clearPendingAttempt(), this.clearReconnectDeadline(), this.attempted = !1, this.declined = !1, this.vaultDeclined = !1, this.vaultPending = !1, this.unanswered = !1, this.signInOffered = !1, this.reconnectAttempted = !1, this.resumeAttempted = !1, this.oauthAttempted = !1, this.caps = null, this.lastLoginAttempt = null, this.lastAttemptAt = null, this.resetAttempt();
-@@ -67947,7 +68026,7 @@ var u1 = class {
+@@ -67947,7 +68027,7 @@ var u1 = class {
  		let e = this.caps ?? {
  			version: 1,
  			methods: []
@@ -279,7 +295,7 @@ index 5d22bd0..c7f3b33 100644
  		return {
  			version: e.version,
  			methods: e.methods,
-@@ -67955,6 +68034,8 @@ var u1 = class {
+@@ -67955,6 +68035,8 @@ var u1 = class {
  			attempted: this.attempted,
  			account: t.account,
  			password: t.password,
@@ -288,7 +304,7 @@ index 5d22bd0..c7f3b33 100644
  			credentialsLocked: !this.vaultDeclined && this.opts.vault.needsUnlock(),
  			storageLocked: e.version >= 2 && !this.vaultDeclined && !this.storeDeclined && this.opts.vault.locked(),
  			signIn: e.version >= 2 ? this.opts.vault.signIn() : void 0,
-@@ -67999,7 +68080,7 @@ var u1 = class {
+@@ -67999,7 +68081,7 @@ var u1 = class {
  				return;
  			}
  			case "resume":
@@ -297,7 +313,7 @@ index 5d22bd0..c7f3b33 100644
  				return;
  			case "oauth":
  				this.oauthAttempted = !0, this.startOAuthFlow();
-@@ -68025,7 +68106,7 @@ var u1 = class {
+@@ -68025,7 +68107,7 @@ var u1 = class {
  		this.declined = !0, this.opts.session.sendCharLoginCredentials(void 0, void 0, this.tokenStorage);
  	}
  	result(e) {
@@ -306,7 +322,7 @@ index 5d22bd0..c7f3b33 100644
  			if (this.awaitingReconnectResult = !1, this.clearReconnectDeadline(), e.success) return;
  			this.tokenRejected_();
  			return;
-@@ -68073,10 +68154,14 @@ var u1 = class {
+@@ -68073,10 +68155,14 @@ var u1 = class {
  			this.opts.ui.post("WARN", rF);
  			return;
  		}
@@ -322,7 +338,7 @@ index 5d22bd0..c7f3b33 100644
  		});
  	}
  	offer(e) {
-@@ -68089,7 +68174,8 @@ var u1 = class {
+@@ -68089,7 +68175,8 @@ var u1 = class {
  		this.offerFlow === "server" && this.withdrawOffer();
  	}
  	playerInput() {
