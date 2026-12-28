@@ -23,6 +23,16 @@ test('the sign-in page loads without errors', async ({ page }) => {
     expect(dialed).toEqual([]);
 });
 
+test('new players come before the ways to sign in', async ({ page }) => {
+    await fakeGame(page);
+    const newPlayer = (await page.getByRole('button', { name: 'Show me the choices' }).boundingBox())!;
+    const signIn = (await page.getByRole('heading', { name: 'Sign in with' }).boundingBox())!;
+    expect(newPlayer.y + newPlayer.height).toBeLessThan(signIn.y);
+    // The keyboard and screen readers follow the page's own order.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Show me the choices' })).toBeFocused();
+});
+
 test('the sign-in page links to the website', async ({ page }) => {
     await fakeGame(page);
     for (const { label, url } of SITE_PAGES) {
