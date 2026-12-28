@@ -1,15 +1,16 @@
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts b/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
-index 917ab6c..9b38dbc 100644
+index 917ab6c..bf75e9e 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/branding.d.ts
-@@ -249,6 +249,18 @@ export interface BrandConfig {
+@@ -249,6 +249,19 @@ export interface BrandConfig {
      toolbar?: BrandToolbarConfig;
      /** Custom landing screen replacing the stock connection picker. */
      Landing?: ComponentType<LandingProps>;
-+    /** Addresses that never go through the proxy. A script's HTTP request or
-+     *  download to one is tried directly and only directly, so its headers
-+     *  reach no third party. Without it, a failed request is sent again, with
-+     *  its headers, through the proxy. */
++    /** Addresses a script's HTTP requests (`getHTTP`, `postHTTP` and so on)
++     *  and `downloadFile` never send through the proxy: each is tried directly
++     *  and only directly, so its headers reach no third party. Without it, a
++     *  failed request is sent again, with its headers, through the proxy.
++     *  Package, map and media downloads don't ask it. */
 +    neverProxy?: (url: URL) => boolean;
 +    /** Where a provider sign-in that waits for the player is kept, so that a
 +     *  new connection can go on with it. Unset = it ends with the connection.

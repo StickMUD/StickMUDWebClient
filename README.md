@@ -69,7 +69,7 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 - A provider sign-in goes on after the connection drops, as "Signing in with a provider" describes below. The brand's `waitingSignIn` keeps what it needs.
 - On a Mac, a Control-click on a link opens its menu without also running the link ([sent to Mudlet Web](https://github.com/Mudlet/mudlet-web/pull/513)).
 - On an iPhone or iPad, a long press on a link opens its menu, and a link's menu stays inside the window.
-- A script's request or download to one of our own sites never goes through Mudlet Web's public proxy, even when it fails. The brand's `neverProxy` names them.
+- A script's HTTP request (`getHTTP`, `putHTTP`, `postHTTP` and so on) or `downloadFile` to one of our own sites never goes through Mudlet Web's public proxy, even when it fails. The brand's `neverProxy` names them.
 
 Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 

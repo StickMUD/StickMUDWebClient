@@ -251,12 +251,19 @@ test('a failed request to the supporter service goes to no proxy', async ({ page
     await page.route('https://web-proxy.mudlet.org/**', route => { proxied.push(route.request().url()); return route.abort(); });
     await page.route('https://supporters.stickmud.com/**', route => { direct++; return route.abort(); });
     const lua = await commandLine(page);
+    for (const event of ['sysGetHttpError', 'sysPutHttpError', 'sysPostHttpError']) {
+        await lua(`registerAnonymousEventHandler("${event}", function(_, _, url) echo("\\nfailed " .. url .. "\\n") end)`);
+    }
     const pass = '{ Authorization = "Bearer a-test-pass" }';
     await lua(`getHTTP("https://supporters.stickmud.com/look#1", ${pass})`);
     await lua(`putHTTP("{}", "https://supporters.stickmud.com/look#2", ${pass})`);
     // A POST can go to the proxy before it is ever tried directly.
     await lua(`postHTTP("{}", "https://supporters.stickmud.com/look#3", ${pass})`);
     await expect.poll(() => direct).toBeGreaterThanOrEqual(3);
+    // The script hears of each failure.
+    for (const number of [1, 2, 3]) {
+        await expect(page.getByText(`failed https://supporters.stickmud.com/look#${number}`).first()).toBeVisible();
+    }
     // Another host shows that the proxy would have been asked by now.
     await page.route('https://example.test/**', route => route.abort());
     await lua('getHTTP("https://example.test/x")');
