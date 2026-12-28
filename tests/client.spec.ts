@@ -245,6 +245,32 @@ async function commandLine(page: Page) {
     };
 }
 
+test('the mapper walks to a room, as it does in Mudlet on a computer', async ({ page }) => {
+    await page.route(/github\.io/, route => route.abort());
+    const { dialed, errors } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    const game = gameSpeaks(dialed[0]);
+    let sent = '';
+    dialed[0].onMessage(message => { sent += message.toString('latin1'); });
+    const input = page.getByPlaceholder('Enter command…').first();
+    const enter = async (text: string) => {
+        await input.fill(text);
+        await input.press('Enter');
+    };
+    await enter('lua local area = addAreaName("Here") for id = 1, 2 do addRoom(id) setRoomArea(id, area) setRoomCoordinates(id, 0, id, 0) end '
+        + 'setExit(1, 2, "north") setExit(2, 1, "south") echo("\\nmap made\\n")');
+    await expect(page.getByText('map made', { exact: true }).first()).toBeVisible();
+    game.print('\r\nStickMUD rebooted 2 days ago.\r\n');
+    game.send('Room.Info {"num":1,"name":"A road","area":"Here","environment":"Road","details":[],"exits":{"north":2}}');
+    await expect(page.getByText("We're connected to StickMUD.").first()).toBeVisible();
+    await enter('goto 2');
+    await expect.poll(() => sent).toMatch(/(^|\n)n(orth)?\r?\n/);
+    expect(sent).not.toContain('goto');
+    expect(errors).toEqual([]);
+});
+
 test('a failed request to the supporter service goes to no proxy', async ({ page }) => {
     const proxied: string[] = [];
     let direct = 0;

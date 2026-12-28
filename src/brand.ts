@@ -21,9 +21,10 @@ export const brand: BrandConfig = {
 
     mud: { mode: 'websocket', url: import.meta.env.VITE_GAME_URL, name: 'Age of Elements' },
 
-    // Our interface replaces Mudlet Web's starter interface and its mappers.
+    // Our interface replaces Mudlet Web's starter interface. It shows the map,
+    // but "goto" and a click on a room need the mapper.
     packages: stock => [
-        ...stock.filter(p => p.name === 'run-lua-code'),
+        ...stock.filter(p => p.name === 'run-lua-code' || p.name === 'mudlet-mapper'),
         {
             name: 'StickMUD',
             filename: 'StickMUD.mpackage',

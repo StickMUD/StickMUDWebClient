@@ -23,7 +23,7 @@ index 917ab6c..bf75e9e 100644
       *  profile is created (on first launch, or at first login in `'perLogin'`
       *  mode). The player's later changes in Settings stick: an existing
 diff --git a/node_modules/@mudlet/mudlet-web/dist-lib/index.js b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
-index 5d22bd0..5486bfa 100644
+index 5d22bd0..5a3fbba 100644
 --- a/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 +++ b/node_modules/@mudlet/mudlet-web/dist-lib/index.js
 @@ -9605,6 +9605,28 @@ function Lf(e) {
@@ -201,6 +201,15 @@ index 5d22bd0..5486bfa 100644
  	}
  	sendCharLoginAuthCode(e, t = !1) {
  		return this.client?.sendCharLoginAuthCode(e, t) ?? !1;
+@@ -40550,7 +40597,7 @@ function lR(e) {
+ 	if (e) {
+ 		if (e.host) return e.host.trim().toLowerCase() || void 0;
+ 		if (e.url) try {
+-			return new URL(e.url).hostname.toLowerCase() || void 0;
++			return new URL(e.url).hostname.toLowerCase().replace(/^www\./, "") || void 0;
+ 		} catch {
+ 			return;
+ 		}
 @@ -41685,7 +41732,7 @@ function vz(e, t, n, r) {
  			e.stopPropagation(), i.remove(), r(t);
  		}), i.appendChild(n);
