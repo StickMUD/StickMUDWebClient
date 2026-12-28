@@ -233,6 +233,48 @@ test('a picture set with a Qt image style shows on its label', async ({ page }) 
         .map(style => style.backgroundPosition))).toContain('0% 50%');
 });
 
+// Signed out and playing, with Mudlet's own functions open to the command line.
+async function commandLine(page: Page) {
+    await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    const input = page.getByPlaceholder('Enter command…').first();
+    return async (lua: string) => {
+        await input.fill(`lua ${lua}`);
+        await input.press('Enter');
+    };
+}
+
+test('a failed request to the supporter service goes to no proxy', async ({ page }) => {
+    const proxied: string[] = [];
+    let direct = 0;
+    await page.route('https://web-proxy.mudlet.org/**', route => { proxied.push(route.request().url()); return route.abort(); });
+    await page.route('https://supporters.stickmud.com/**', route => { direct++; return route.abort(); });
+    const lua = await commandLine(page);
+    const pass = '{ Authorization = "Bearer a-test-pass" }';
+    await lua(`getHTTP("https://supporters.stickmud.com/look#1", ${pass})`);
+    await lua(`putHTTP("{}", "https://supporters.stickmud.com/look#2", ${pass})`);
+    // A POST can go to the proxy before it is ever tried directly.
+    await lua(`postHTTP("{}", "https://supporters.stickmud.com/look#3", ${pass})`);
+    await expect.poll(() => direct).toBeGreaterThanOrEqual(3);
+    // Another host shows that the proxy would have been asked by now.
+    await page.route('https://example.test/**', route => route.abort());
+    await lua('getHTTP("https://example.test/x")');
+    await expect.poll(() => proxied.join()).toContain('example.test');
+    expect(proxied.filter(url => url.includes('stickmud.com'))).toEqual([]);
+});
+
+test('an answer from the supporter service keeps the fragment of its address', async ({ page }) => {
+    await page.route('https://supporters.stickmud.com/**', route => route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        body: '{}',
+    }));
+    const lua = await commandLine(page);
+    await lua('registerAnonymousEventHandler("sysGetHttpDone", function(_, url) echo("\\nanswered " .. url .. "\\n") end)');
+    await lua('getHTTP("https://supporters.stickmud.com/tiers#7")');
+    await expect(page.getByText('answered https://supporters.stickmud.com/tiers#7').first()).toBeVisible();
+});
+
 test('the sign-in page works before the rest of the client has loaded', async ({ page }) => {
     let release = () => {};
     const held = new Promise<void>(resolve => { release = resolve; });

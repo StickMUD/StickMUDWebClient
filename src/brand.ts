@@ -61,6 +61,9 @@ export const brand: BrandConfig = {
 
     waitingSignIn,
 
+    // Our interface sends a pass to our own sites, which no proxy may see.
+    neverProxy: url => url.hostname === 'stickmud.com' || url.hostname.endsWith('.stickmud.com'),
+
     toolbar: {
         // Mudlet Web's own issue tracker isn't where our players' reports go.
         hide: ['reportBug'],
