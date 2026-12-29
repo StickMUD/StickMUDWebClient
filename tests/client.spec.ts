@@ -461,6 +461,24 @@ test("a player's own look is read and saved at the supporter service, with a pas
     expect(errors).toEqual([]);
 });
 
+test('the Chat panel shows channel lines with a tag, and from a game that sends none', async ({ page }) => {
+    const { game, lua, holds, errors } = await playWithService(page, route => answerJson(route, { looks: {} }));
+    const says = (line: object) => game.send(`Comm.Channel.Text ${JSON.stringify(line)}`);
+    game.send('Comm.Channel.List [{"name":"chat","caption":"Chat channel","command":"chat"}]');
+    await lua('StickMUD.panels.open("chat")');
+    says({ channel: 'chat', talker: 'hild', text: '{CHAT} Hild: the ferry is late' });
+    await holds('#StickMUD.state.chat.all == 1 and StickMUD.state.chat.all[1].tag == nil');
+    says({ channel: 'chat', talker: 'brannoc', text: '{Chat} Brannoc: the forge is lit', reply_id: '3f9a1c', tag: ['{Chat} ', ''] });
+    await holds('(StickMUD.state.chat.all[2].tag or {}).after == ""');
+    for (const words of ['the ferry is late', 'the forge is lit']) await expect(page.getByText(words).first()).toBeVisible();
+    // The channel's name in the line is where the player starts to talk.
+    const input = page.getByPlaceholder('Enter command…').first();
+    await input.fill('');
+    await page.getByText('{Chat}', { exact: true }).click();
+    await expect(input).toHaveValue('chat ');
+    expect(errors).toEqual([]);
+});
+
 test('the sign-in page works before the rest of the client has loaded', async ({ page }) => {
     let release = () => {};
     const held = new Promise<void>(resolve => { release = resolve; });
