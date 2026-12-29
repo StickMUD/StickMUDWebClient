@@ -479,6 +479,45 @@ test('the Chat panel shows channel lines with a tag, and from a game that sends 
     expect(errors).toEqual([]);
 });
 
+test('an emoji in the Chat panel stands after the words before it', async ({ page }) => {
+    const { game, lua } = await playWithService(page, route => answerJson(route, { looks: {} }));
+    game.send('Comm.Channel.List [{"name":"chat","caption":"Chat channel","command":"chat"}]');
+    await lua('StickMUD.panels.open("chat")');
+    game.send(`Comm.Channel.Text ${JSON.stringify({ channel: 'chat', text: '{CHAT} Hild grins. \u{1F601}', tag: ['{CHAT} ', ''] })}`);
+    const emoji = page.getByText('\u{1F601}', { exact: true });
+    await expect(emoji).toBeVisible();
+    // How far the emoji itself, not its box, begins after the end of the words.
+    const gap = await emoji.evaluate(box => {
+        const edges = (node: Node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect();
+        };
+        return edges(box).left - edges(box.previousSibling!).right;
+    });
+    expect(Math.abs(gap)).toBeLessThan(1);
+});
+
+test('the panel for colors and gags hides a message, and shows what the game says', async ({ page }) => {
+    const { game, lua, holds, errors } = await playWithService(page, route => answerJson(route, { looks: {} }));
+    const group = { id: 'combat', name: 'Combat', desc: 'every message about a fight' };
+    game.send(`Char.Display.Values ${JSON.stringify({ background: 'dark', channels: {}, links: {}, styles: {},
+        messages: { hitting: 'bold crimson' }, gags: { hitting: 0 } })}`);
+    await lua('StickMUD.panels.open("display")');
+    await expect.poll(() => game.received).toContain('Char.Display.List');
+    game.send(`Char.Display.Catalog ${JSON.stringify({ colors: [{ name: 'crimson', hex: '#d70000' }], effects: [{ name: 'bold', flag: '-b' }],
+        link_effects: [], groups: [
+            { ...group, tab: 'messages', command: 'colors combat', items: [{ id: 'hitting', name: 'hitting', desc: 'you hit an enemy', command: 'colors message hitting' }] },
+            { ...group, tab: 'gags', command: 'gag combat', items: [{ id: 'hitting', name: 'hitting', command: 'gag hitting' }] },
+        ] })}`);
+    await expect(page.getByText('You hit an enemy').first()).toBeVisible();
+    await page.getByText('Hidden', { exact: true }).first().click();
+    await expect.poll(() => game.heard()).toContain('gag hitting hide');
+    game.send('Char.Display.Update {"gags":{"hitting":1}}');
+    await holds('StickMUD.state.display.gags.hitting == 1');
+    expect(errors).toEqual([]);
+});
+
 test('the sign-in page works before the rest of the client has loaded', async ({ page }) => {
     let release = () => {};
     const held = new Promise<void>(resolve => { release = resolve; });
@@ -519,6 +558,8 @@ function gameSpeaks(socket: WebSocketRoute) {
     socket.send(Buffer.from([IAC, WILL, GMCP]));
     return {
         received,
+        // All that came from the client, commands too.
+        heard: () => stream,
         print: (text: string) => socket.send(Buffer.from(text)),
         send: (text: string) => socket.send(Buffer.concat([
             Buffer.from([IAC, SB, GMCP]), Buffer.from(text), Buffer.from([IAC, SE])])),
