@@ -271,6 +271,71 @@ test('the mapper walks to a room, as it does in Mudlet on a computer', async ({ 
     expect(errors).toEqual([]);
 });
 
+test("the game's map downloads by itself, once, and is there the next time", async ({ page }) => {
+    const MAP = 'https://raw.githubusercontent.com/StickMUD/StickMUDOfficialmap/master/maps/map.xml';
+    let downloads = 0;
+    await page.route(MAP, route => {
+        downloads++;
+        return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'text/xml', body:
+            '<?xml version="1.0"?><map><areas><area id="1" name="Tristeza"/></areas><rooms>'
+            + '<room id="1" area="1" title="A gate"><coord x="0" y="0" z="0"/><exit direction="north" target="2"/></room>'
+            + '<room id="2" area="1" title="A square"><coord x="0" y="1" z="0"/></room></rooms></map>' });
+    });
+    const { dialed, errors } = await fakeGame(page);
+    const rooms = async (visit: number) => {
+        await page.getByRole('button', { name: 'Show me the choices' }).click();
+        await expect.poll(() => dialed.length).toBe(visit);
+        await expect(page.getByText('Not signed in').first()).toBeVisible();
+        const game = gameSpeaks(dialed[visit - 1]);
+        game.send(`Client.Map {"url":"${MAP}"}`);
+        game.send(`Client.Map {"url":"${MAP}"}`);
+        const input = page.getByPlaceholder('Enter command…').first();
+        let tries = 0;
+        await expect(async () => {
+            const mark = `visit ${visit}.${++tries} rooms`;
+            await input.fill(`lua echo("\\n${mark} " .. table.size(getRooms()) .. "\\n")`);
+            await input.press('Enter');
+            await expect(page.getByText(`${mark} 2`, { exact: true }).first()).toBeVisible({ timeout: 1000 });
+        }).toPass({ timeout: 15_000 });
+    };
+    await rooms(1);
+    // The map is saved a moment after it loads.
+    await page.waitForTimeout(1000);
+    await page.goto('/');
+    await rooms(2);
+    expect(downloads).toBe(1);
+    expect(errors).toEqual([]);
+});
+
+test('a room made while the map downloads is not replaced by it', async ({ page }) => {
+    let arrive = () => {};
+    const waiting = new Promise<void>(resolve => { arrive = resolve; });
+    let asked = 0;
+    await page.route('https://raw.githubusercontent.com/StickMUD/StickMUDOfficialmap/**', async route => {
+        asked++;
+        await waiting;
+        await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'text/xml', body:
+            '<?xml version="1.0"?><map><areas><area id="1" name="Tristeza"/></areas><rooms>'
+            + '<room id="1" area="1" title="A gate"><coord x="0" y="0" z="0"/></room></rooms></map>' });
+    });
+    const { dialed, errors } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    gameSpeaks(dialed[0]).send('Client.Map {"url":"https://raw.githubusercontent.com/StickMUD/StickMUDOfficialmap/master/maps/map.xml"}');
+    await expect.poll(() => asked).toBe(1);
+    const input = page.getByPlaceholder('Enter command…').first();
+    await input.fill('lua addRoom(77) echo("\\nroom made\\n")');
+    await input.press('Enter');
+    await expect(page.getByText('room made', { exact: true }).first()).toBeVisible();
+    arrive();
+    await expect(page.getByText('map downloaded but not used').first()).toBeVisible();
+    await input.fill('lua echo("\\nmine " .. tostring(roomExists(77)) .. " theirs " .. tostring(roomExists(1)) .. "\\n")');
+    await input.press('Enter');
+    await expect(page.getByText('mine true theirs false', { exact: true }).first()).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
 test('a failed request to the supporter service goes to no proxy', async ({ page }) => {
     const proxied: string[] = [];
     let direct = 0;

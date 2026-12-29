@@ -62,7 +62,7 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 
 ## Fixes to Mudlet Web
 
-`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds seven changes to Mudlet Web 1.0.1:
+`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds eight changes to Mudlet Web 1.0.1:
 
 - It ignores Qt's `image` style, which our interface uses for its icons and portraits ([reported](https://github.com/Mudlet/mudlet-web/issues/512)).
 - `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in. The line the client prints then says "Starting" instead of "Resuming".
@@ -71,6 +71,7 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 - On an iPhone or iPad, a long press on a link opens its menu, and a link's menu stays inside the window.
 - A script's HTTP request (`getHTTP`, `putHTTP`, `postHTTP` and so on) or `downloadFile` to one of our own sites never goes through Mudlet Web's public proxy, even when it fails. The brand's `neverProxy` names them.
 - A WebSocket address that starts with `www.` counts as the game's own, so our players get the mapper that Mudlet gives StickMUD on a computer ([sent to Mudlet Web](https://github.com/Mudlet/mudlet-web/pull/517)).
+- The first time the game offers its map, the map downloads by itself if the player has none, as in Mudlet on a computer ([sent to Mudlet Web](https://github.com/Mudlet/mudlet-web/pull/519)).
 
 Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 
