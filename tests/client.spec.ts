@@ -307,6 +307,35 @@ test("the game's map downloads by itself, once, and is there the next time", asy
     expect(errors).toEqual([]);
 });
 
+test('a room made while the map downloads is not replaced by it', async ({ page }) => {
+    let arrive = () => {};
+    const waiting = new Promise<void>(resolve => { arrive = resolve; });
+    let asked = 0;
+    await page.route('https://raw.githubusercontent.com/StickMUD/StickMUDOfficialmap/**', async route => {
+        asked++;
+        await waiting;
+        await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'text/xml', body:
+            '<?xml version="1.0"?><map><areas><area id="1" name="Tristeza"/></areas><rooms>'
+            + '<room id="1" area="1" title="A gate"><coord x="0" y="0" z="0"/></room></rooms></map>' });
+    });
+    const { dialed, errors } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    gameSpeaks(dialed[0]).send('Client.Map {"url":"https://raw.githubusercontent.com/StickMUD/StickMUDOfficialmap/master/maps/map.xml"}');
+    await expect.poll(() => asked).toBe(1);
+    const input = page.getByPlaceholder('Enter command…').first();
+    await input.fill('lua addRoom(77) echo("\\nroom made\\n")');
+    await input.press('Enter');
+    await expect(page.getByText('room made', { exact: true }).first()).toBeVisible();
+    arrive();
+    await expect(page.getByText('map downloaded but not used').first()).toBeVisible();
+    await input.fill('lua echo("\\nmine " .. tostring(roomExists(77)) .. " theirs " .. tostring(roomExists(1)) .. "\\n")');
+    await input.press('Enter');
+    await expect(page.getByText('mine true theirs false', { exact: true }).first()).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
 test('a failed request to the supporter service goes to no proxy', async ({ page }) => {
     const proxied: string[] = [];
     let direct = 0;
