@@ -468,13 +468,13 @@ test('the Chat panel shows channel lines with a tag, and from a game that sends 
     await lua('StickMUD.panels.open("chat")');
     says({ channel: 'chat', talker: 'hild', text: '{CHAT} Hild: the ferry is late' });
     await holds('#StickMUD.state.chat.all == 1 and StickMUD.state.chat.all[1].tag == nil');
-    says({ channel: 'chat', talker: 'brannoc', text: '{Chat} Brannoc: the forge is lit', reply_id: '3f9a1c', tag: ['{Chat} ', ''] });
-    await holds('(StickMUD.state.chat.all[2].tag or {}).after == ""');
+    says({ channel: 'chat', talker: 'brannoc', text: 'Brannoc, on Chat: the forge is lit', reply_id: '3f9a1c', tag: ['', ', on Chat:'] });
+    await holds('#StickMUD.state.chat.all == 2');
     for (const words of ['the ferry is late', 'the forge is lit']) await expect(page.getByText(words).first()).toBeVisible();
-    // The channel's name in the line is where the player starts to talk.
+    // The channel's part of the line is where the player starts to talk. Only the tag says that it is this one.
     const input = page.getByPlaceholder('Enter command…').first();
     await input.fill('');
-    await page.getByText('{Chat}', { exact: true }).click();
+    await page.getByText(', on Chat:', { exact: true }).click();
     await expect(input).toHaveValue('chat ');
     expect(errors).toEqual([]);
 });
