@@ -399,7 +399,7 @@ async function playWithService(page: Page, answer: (route: Route, path: string) 
         await expect(page.getByText(`${mark} true`).first()).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
     game.send('Char.Name {"name":"Tamsin","fullname":"Tamsin"}');
-    game.send(`Char.Look {"id":"${TAMSIN}","url":"https://supporters.stickmud.com"}`);
+    game.send(`Char.Look.Info {"id":"${TAMSIN}","url":"https://supporters.stickmud.com"}`);
     return { game, lua, holds, errors, elsewhere };
 }
 
