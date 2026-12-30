@@ -158,6 +158,49 @@ for (const returning of [false, true]) {
     });
 }
 
+for (const returning of [false, true]) {
+    test(`two windows that sign in at the same moment both play, for a ${returning ? 'returning' : 'new'} player`, async ({ page, context }) => {
+        if (returning) {
+            await play(page);
+            await page.goto('about:blank');
+        }
+        const other = await context.newPage();
+        const [game, otherGame] = [await fakeGame(page), await fakeGame(other)];
+        // The windows share a clock, so both click in the same millisecond.
+        const at = Date.now() + 1000;
+        await Promise.all([page, other].map(tab => tab.getByRole('button', { name: 'Show me the choices' })
+            .evaluate((button: HTMLElement, at) => { setTimeout(() => button.click(), at - Date.now()); }, at)));
+        for (const [tab, { dialed }] of [[page, game], [other, otherGame]] as const) {
+            await expect(tab.getByText('Not signed in').first()).toBeVisible();
+            expect(dialed.length).toBe(1);
+        }
+        const names = await Promise.all([page, other].map(async tab => (await tab.title()).match(/Age of Elements( \d+)?/)![0]));
+        expect(names.sort()).toEqual(['Age of Elements', 'Age of Elements 2']);
+        const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('mudlet_v1')!).state.connections.length);
+        await expect.poll(saved).toBe(2);
+    });
+}
+
+test('a second click while a profile is chosen takes no other profile, and its choice wins', async ({ page, context }) => {
+    // With another tab open, choosing a profile takes long enough for a second click.
+    await play(page);
+    const tab = await context.newPage();
+    const { dialed } = await fakeGame(tab);
+    // Until Mudlet Web has loaded, clicks only wait.
+    await expect(tab.locator('.app')).toBeAttached();
+    await tab.getByRole('button', { name: 'Show me the choices' }).click();
+    await tab.getByRole('button', { name: 'Discord' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    const game = gameSpeaks(dialed[0]);
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
+    game.send(ASK);
+    await expect.poll(() => signIns(game.received)).toMatchObject([{ provider: 'discord' }]);
+    // Long enough for a third profile to open.
+    await tab.waitForTimeout(1500);
+    await expect(tab).toHaveTitle(/Age of Elements 2 — /);
+    expect(dialed.length).toBe(1);
+});
+
 test('a second tab signs in by name, by provider and after closing its profile', async ({ page, context }) => {
     await play(page);
     const tab = await context.newPage();
