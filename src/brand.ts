@@ -1,6 +1,6 @@
 import type { BrandConfig, ToolbarItem } from '@mudlet/mudlet-web';
 import interfacePin from '../interface.json';
-import { interfaceUrl } from './interface';
+import { interfaceUrl, siteUrl } from './interface';
 import { GAME_NAME } from './profile';
 import { SITE } from './site';
 import { waitingSignIn } from './waiting';
@@ -28,6 +28,9 @@ export const brand: BrandConfig = {
     // but "goto" and a click on a room need the mapper.
     packages: stock => [
         ...stock.filter(p => p.name === 'run-lua-code' || p.name === 'mudlet-mapper'),
+        // A package without a config.lua has no version, so asking for any one
+        // installs it at each start, and it always has the page's address now.
+        { name: 'StickMUD-site', filename: 'StickMUD-site.xml', url: siteUrl, version: 'now', removable: false },
         {
             name: 'StickMUD',
             filename: 'StickMUD.mpackage',
@@ -65,8 +68,10 @@ export const brand: BrandConfig = {
 
     waitingSignIn,
 
-    // Our interface sends a pass to our own sites, which no proxy may see.
-    neverProxy: url => url.hostname === 'stickmud.com' || url.hostname.endsWith('.stickmud.com'),
+    // Our interface sends a pass to our own sites, which no proxy may see. Its
+    // pictures come from the site this page is on.
+    neverProxy: url => url.hostname === 'stickmud.com' || url.hostname.endsWith('.stickmud.com')
+        || url.origin === window.location.origin,
 
     toolbar: {
         // Mudlet Web's own issue tracker isn't where our players' reports go.

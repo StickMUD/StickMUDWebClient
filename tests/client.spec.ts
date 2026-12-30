@@ -3,12 +3,12 @@ import { providers } from '../src/providers';
 import { SITE, SITE_PAGES } from '../src/site';
 
 // A stand-in for the game: accepts the connection and keeps what it is sent.
-async function fakeGame(page: Page) {
+async function fakeGame(page: Page, folder = '/') {
     const dialed: WebSocketRoute[] = [];
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(String(error)));
     await page.routeWebSocket(/.*/, socket => { dialed.push(socket); });
-    await page.goto('/');
+    await page.goto(folder);
     return { dialed, errors };
 }
 
@@ -503,11 +503,11 @@ test('an answer from the supporter service keeps the fragment of its address', a
 const BRANNOC = 'b0'.repeat(16), HILD = '41'.repeat(16), TAMSIN = '7a'.repeat(16);
 
 // Plays as Tamsin, in a game that leaves looks to the supporter service.
-async function playWithService(page: Page, answer: (route: Route, path: string) => Promise<void>) {
+async function playWithService(page: Page, answer: (route: Route, path: string) => Promise<void>, folder?: string) {
     const elsewhere: string[] = [];
     await page.route('https://web-proxy.mudlet.org/**', route => { elsewhere.push(route.request().url()); return route.abort(); });
     await page.route('https://supporters.stickmud.com/**', route => answer(route, new URL(route.request().url()).pathname));
-    const { dialed, errors } = await fakeGame(page);
+    const { dialed, errors } = await fakeGame(page, folder);
     await page.getByRole('button', { name: 'Show me the choices' }).click();
     await expect.poll(() => dialed.length).toBe(1);
     await expect(page.getByText('Not signed in').first()).toBeVisible();
@@ -560,6 +560,72 @@ test('the Players panel shows the words from the supporter service, and keeps th
     await expect(page.getByText('The forge is lit').first()).toBeVisible();
     expect(elsewhere).toEqual([]);
     expect(errors).toEqual([]);
+});
+
+test('the interface comes without its pictures and downloads each one when it first shows it, once', async ({ page }) => {
+    const pictures: string[] = [];
+    page.on('response', response => {
+        const picture = new URL(response.url()).pathname.match(/^\/art\/(.*)$/)?.[1];
+        if (picture) pictures.push(`${response.status()} ${picture}`);
+    });
+    // What the browser shows, not only what was downloaded.
+    const shown = (picture: string) => page.waitForResponse(response =>
+        response.url().includes('/__vfs/') && response.url().endsWith(`/StickMUD/art/${picture}`) && response.ok());
+    const visit = async () => {
+        const { game, lua, holds, errors, elsewhere } = await playWithService(page, route => answerJson(route, {
+            looks: { [BRANNOC]: { marks: ['heart'], flair: { scene: 'fire', edge: 'winter', movement: 'on' }, words: '' } } }));
+        const portrait = shown('races/elf-female.png');
+        game.send('Char.Status {"race":"elf","gender":"female"}');
+        game.send('Char.Vitals {"hp":"80","maxhp":"100","sp":"50","maxsp":"60","fp":"40","maxfp":"70"}');
+        await portrait;
+        return { game, lua, holds, errors, elsewhere };
+    };
+    const { game, lua, holds, errors, elsewhere } = await visit();
+    expect(pictures).toEqual(['200 races/elf-female.png']);
+
+    const scene = shown('scenes/fire.jpg');
+    game.send(`Game.Players.List ${JSON.stringify([player('brannoc', BRANNOC)])}`);
+    await lua('StickMUD.card.open("brannoc")');
+    await scene;
+    await holds('StickMUD.art.here[getMudletHomeDir() .. "/StickMUD/art/themes/winter-edge-top@2x.gif"]');
+    expect(pictures.filter(picture => !picture.startsWith('200 '))).toEqual([]);
+    expect(new Set(pictures).size).toBe(pictures.length);
+    expect(pictures.length).toBeLessThan(20);
+
+    // The profile keeps what it has.
+    const before = pictures.length;
+    await visit();
+    expect(pictures.length).toBe(before);
+    expect(elsewhere).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
+test('a picture that fails to download goes to no proxy and leaves the game playable', async ({ page }) => {
+    await page.route('**/art/races/**', route => route.abort());
+    const failed = page.waitForEvent('requestfailed', request => request.url().endsWith('/races/elf-female.png'));
+    const { game, holds, errors, elsewhere } = await playWithService(page, route => answerJson(route, { looks: {} }));
+    game.send('Char.Status {"race":"elf","gender":"female"}');
+    game.send('Char.Vitals {"hp":"80","maxhp":"100","sp":"50","maxsp":"60","fp":"40","maxfp":"70"}');
+    await failed;
+    await expect(page.getByText('80 / 100').first()).toBeVisible();
+    // The interface has heard of the failure, and waits before it tries again.
+    await holds('StickMUD.art.retry ~= nil');
+    expect(elsewhere).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
+test('a profile learns the address of its site at each start', async ({ page, context, baseURL }) => {
+    // The same site, moved into a folder.
+    await context.route('**/moved/**', async route => route.fulfill({
+        response: await route.fetch({ url: route.request().url().replace('/moved/', '/') }) }));
+    for (const folder of ['/', '/moved/']) {
+        const { holds, errors } = await playWithService(page, route => answerJson(route, { looks: {} }), folder);
+        await holds(`StickMUDSite == "${baseURL}${folder}"`);
+        expect(errors).toEqual([]);
+        // Mudlet Web saves the profile's packages within a second, and its list of profiles at the end of a visit.
+        await page.waitForTimeout(1000);
+        await page.evaluate(() => window.dispatchEvent(new Event('beforeunload')));
+    }
 });
 
 test('two tabs both show the looks from the supporter service', async ({ page, context }) => {
