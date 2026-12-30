@@ -3,6 +3,3 @@
     border-color: var(--accent);
     color: var(--accent);
 }
-
-/* The chat's hanging indent is a negative text-indent. An emoji's box inherits it, and would cover the words before it. */
-.ocell { text-indent: 0; }
