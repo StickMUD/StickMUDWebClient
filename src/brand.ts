@@ -1,6 +1,7 @@
 import type { BrandConfig, ToolbarItem } from '@mudlet/mudlet-web';
 import interfacePin from '../interface.json';
 import { interfaceUrl } from './interface';
+import { GAME_NAME } from './profile';
 import { SITE } from './site';
 import { waitingSignIn } from './waiting';
 import './client.css';
@@ -19,7 +20,9 @@ export const brand: BrandConfig = {
         + 'and carries the same interface the game gives to Mudlet on a computer.',
     repoUrl: REPO,
 
-    mud: { mode: 'websocket', url: import.meta.env.VITE_GAME_URL, name: 'Age of Elements' },
+    mud: { mode: 'websocket', url: import.meta.env.VITE_GAME_URL, name: GAME_NAME },
+    // Profiles are found by name, which `profile.ts` picks. It isn't the login's.
+    profileMode: 'perLogin',
 
     // Our interface replaces Mudlet Web's starter interface. It shows the map,
     // but "goto" and a click on a room need the mapper.

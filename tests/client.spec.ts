@@ -101,6 +101,86 @@ test('the password is gone after signing in and closing the profile', async ({ p
     await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
 });
 
+// Signs in as a new player and waits for the interface.
+async function play(page: Page) {
+    const { dialed, errors } = await fakeGame(page);
+    await page.getByRole('button', { name: 'Show me the choices' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(page.getByText('Not signed in').first()).toBeVisible();
+    const name = (await page.title()).match(/Age of Elements( \d+)?/)![0];
+    return { name, errors };
+}
+
+test('each tab plays in a profile of its own', async ({ page, context }) => {
+    const first = await play(page);
+    expect(first.name).toBe('Age of Elements');
+    const secondTab = await context.newPage();
+    const second = await play(secondTab);
+    expect(second.name).toBe('Age of Elements 2');
+    const thirdTab = await context.newPage();
+    const third = await play(thirdTab);
+    expect(third.name).toBe('Age of Elements 3');
+    // The first profile is free again, and so is the next tab's.
+    await page.close();
+    const fourth = await play(await context.newPage());
+    expect(fourth.name).toBe('Age of Elements');
+    expect([...first.errors, ...second.errors, ...third.errors, ...fourth.errors]).toEqual([]);
+});
+
+// Two windows side by side: neither is ever hidden, which is when Mudlet Web would save its list at once.
+for (const returning of [false, true]) {
+    test(`two windows that sign in together keep both profiles, for a ${returning ? 'returning' : 'new'} player`, async ({ page, context }) => {
+        if (returning) {
+            await play(page);
+            await page.goto('about:blank');
+        }
+        const other = await context.newPage();
+        await Promise.all([page.goto('/'), other.goto('/')]);
+        await play(page);
+        const second = await play(other);
+        const lua = async (tab: Page, code: string) => {
+            const input = tab.getByPlaceholder('Enter command…').first();
+            await input.fill(`lua ${code}`);
+            await input.press('Enter');
+        };
+        await lua(other, 'local f = io.open(getMudletHomeDir() .. "/mine.txt", "w"); f:write("x"); f:close()');
+        // Longer than the 5 seconds after which each window saves its list.
+        await page.waitForTimeout(7000);
+        await other.close();
+        const again = await context.newPage();
+        const third = await play(again);
+        expect(second.name).toBe('Age of Elements 2');
+        expect(third.name).toBe('Age of Elements 2');
+        await lua(again, 'echo("\\nkept: " .. tostring(io.exists(getMudletHomeDir() .. "/mine.txt")) .. "\\n")');
+        await expect(again.getByText('kept: true').first()).toBeVisible();
+    });
+}
+
+test('a second tab signs in by name, by provider and after closing its profile', async ({ page, context }) => {
+    await play(page);
+    const tab = await context.newPage();
+    const { dialed } = await fakeGame(tab);
+    await tab.getByRole('button', { name: 'Discord' }).click();
+    await expect.poll(() => dialed.length).toBe(1);
+    await expect(tab.getByText('Not signed in').first()).toBeVisible();
+    await expect(tab).toHaveTitle(/Age of Elements 2/);
+    const input = tab.getByPlaceholder('Enter command…').first();
+    await input.fill('lua closeProfile(getProfileName())');
+    await input.press('Enter');
+    await chooseGameLogin(tab);
+    await tab.getByLabel('Character name', { exact: true }).fill('tester');
+    await tab.getByLabel('Password', { exact: true }).fill('a-test-password');
+    await tab.getByRole('button', { name: 'Enter the game' }).click();
+    await expect.poll(() => dialed.length).toBe(2);
+    const game = gameSpeaks(dialed[1]);
+    await expect.poll(() => game.received.some(text => text.startsWith('Core.Supports'))).toBe(true);
+    game.send(ASK);
+    await expect.poll(() => signIns(game.received)).toMatchObject([{ account: 'tester', password: 'a-test-password' }]);
+    const profiles = await tab.evaluate(async () => (await navigator.locks.query()).held!
+        .filter(lock => lock.name!.startsWith('mudlet:profile:')).length);
+    expect(profiles).toBe(2);
+});
+
 test('the name and password are a step of their own, with two ways back', async ({ page }) => {
     await fakeGame(page);
     await chooseGameLogin(page);
@@ -434,6 +514,19 @@ test('the Players panel shows the words from the supporter service, and keeps th
     await expect(page.getByText('The forge is lit').first()).toBeVisible();
     expect(elsewhere).toEqual([]);
     expect(errors).toEqual([]);
+});
+
+test('two tabs both show the looks from the supporter service', async ({ page, context }) => {
+    for (const tab of [page, await context.newPage()]) {
+        const { game, lua, errors } = await playWithService(tab, (route, path) => path === '/looks'
+            ? answerJson(route, { looks: { [BRANNOC]: { marks: ['heart'], flair: {}, words: 'The forge is lit' } } })
+            : route.abort());
+        await lua('StickMUD.panels.open("players")');
+        game.send(`Game.Players.List ${JSON.stringify([player('brannoc', BRANNOC)])}`);
+        await expect(tab.getByText('The forge is lit').first()).toBeVisible();
+        expect(errors).toEqual([]);
+    }
+    await expect(page.getByText('The forge is lit').first()).toBeVisible();
 });
 
 test("a player's own look is read and saved at the supporter service, with a pass from the game", async ({ page }) => {
