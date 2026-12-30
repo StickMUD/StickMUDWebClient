@@ -227,10 +227,11 @@ test('a picture set with a Qt image style shows on its label', async ({ page }) 
         + '"border: none; image: url(" .. getMudletHomeDir() .. "/StickMUD/icons/bad.svg); image-position: left center;")');
     await input.press('Enter');
     expect((await picture).status()).toBe(200);
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')]
+    // Mudlet Web draws it on a layer of its own.
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.label-image')]
         .map(element => getComputedStyle(element))
-        .filter(style => style.backgroundImage.includes('/icons/bad.svg'))
-        .map(style => style.backgroundPosition))).toContain('0% 50%');
+        .filter(style => style.content.includes('/icons/bad.svg'))
+        .map(style => style.objectPosition))).toContain('0% 50%');
 });
 
 // Signed out and playing, with Mudlet's own functions open to the command line.

@@ -62,16 +62,11 @@ The sign-in page is a small script of its own, so it shows at once. Mudlet Web i
 
 ## Fixes to Mudlet Web
 
-`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds eight changes to Mudlet Web 1.0.1:
+`npm install` applies the files in `patches/` with [patch-package](https://github.com/ds300/patch-package). One file holds three changes to Mudlet Web 1.1.0:
 
-- It ignores Qt's `image` style, which our interface uses for its icons and portraits ([reported](https://github.com/Mudlet/mudlet-web/issues/512)).
 - `setSessionCredentials` takes a `provider`, so the sign-in page can ask the game for a provider's sign-in. The line the client prints then says "Starting" instead of "Resuming".
 - A provider sign-in goes on after the connection drops, as "Signing in with a provider" describes below. The brand's `waitingSignIn` keeps what it needs.
-- On a Mac, a Control-click on a link opens its menu without also running the link ([sent to Mudlet Web](https://github.com/Mudlet/mudlet-web/pull/513)).
-- On an iPhone or iPad, a long press on a link opens its menu, and a link's menu stays inside the window.
 - A script's HTTP request (`getHTTP`, `putHTTP`, `postHTTP` and so on) or `downloadFile` to one of our own sites never goes through Mudlet Web's public proxy, even when it fails. The brand's `neverProxy` names them.
-- A WebSocket address that starts with `www.` counts as the game's own, so our players get the mapper that Mudlet gives StickMUD on a computer ([sent to Mudlet Web](https://github.com/Mudlet/mudlet-web/pull/517)).
-- The first time the game offers its map, the map downloads by itself if the player has none, as in Mudlet on a computer ([sent to Mudlet Web](https://github.com/Mudlet/mudlet-web/pull/519)).
 
 Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues), and drop each change when a release has it.
 
@@ -79,7 +74,7 @@ Report such things to [Mudlet Web](https://github.com/Mudlet/mudlet-web/issues),
 
 Every morning, Dependabot looks for a new release of Mudlet Web and opens a pull request for it (`.github/dependabot.yml`). The Build check then installs, builds and tests the client with it. Nothing merges or goes live by itself. Before merging:
 
-1. Read what changed. Mudlet Web writes no release notes, so compare the two versions, such as https://github.com/Mudlet/mudlet-web/compare/v1.0.0...v1.0.1.
+1. Read what changed. Mudlet Web writes no release notes, so compare the two versions, such as https://github.com/Mudlet/mudlet-web/compare/v1.0.1...v1.1.0.
 2. If the build stopped at a patch, the release changed the code that `patches/` fixes. Drop each fix the release has. Make the others again in `node_modules/@mudlet/mudlet-web`, run `npx patch-package @mudlet/mudlet-web`, and push the new file to the pull request.
 3. If the patch still applied, rename its file to the new version.
 4. Compare the `overrides` in `package.json` with Mudlet Web's `yarn.lock` for the new version. They match what Mudlet Web itself is built with. Five keep npm from installing two copies of `@zenfs/core`, which leaves the page black. `dompurify` moves past a known security hole.
