@@ -41,6 +41,7 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | `.env`, `.env.development`, `.env.staging` | The game addresses |
 | `patches/` | Fixes to Mudlet Web that aren't in a release yet |
 | `interface.json` | The version and hash of the interface package the build carries |
+| `src/interface.ts` | How the client loads that package, and where its pictures are |
 
 ## The interface package
 
@@ -54,6 +55,8 @@ npm run build && npm test
 ```
 
 Commit the changed `interface.json`. Players get the new interface the next time they open a rebuilt client. Until the client is rebuilt, they keep the version it carries.
+
+Four fifths of the package are pictures, such as race portraits and the looks of supporters. Few players see most of them. So `tools/fetch-interface.mjs` takes them out of the copy and puts them in `public/art/`. The interface downloads each one when it first shows it, and the profile keeps it. For that it needs the address of the site, which `src/interface.ts` hands it in a package of one line, `StickMUD-site`. This works with interface 147 and later.
 
 The client declines the game's own offer of the interface (`allowMudPackageInstall: false`). Accepting it would remove the bundled copy and download it again through a public proxy.
 

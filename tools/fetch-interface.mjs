@@ -2,14 +2,24 @@
 // pins, and checks it against the pinned hash. A browser can't download it
 // from GitHub's releases itself, so the build carries a copy.
 //
+// Four fifths of the package are pictures, and most of them few players see. So
+// they become files of the site, and the copy goes without them. The interface
+// downloads each one when it first shows it. Its art/from.txt names their folder,
+// and holds a hash of them all (Core_Art.lua in the interface).
+//
 //   node tools/fetch-interface.mjs            fetch the pinned version
 //   node tools/fetch-interface.mjs --latest   pin and fetch the newest release
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { unzipSync, zipSync } from 'fflate';
 
 const REPO = 'StickMUD/StickMUDMudletGUI';
 const PIN = new URL('../interface.json', import.meta.url);
+const RELEASED = new URL('../.interface/StickMUD.mpackage', import.meta.url);
 const PACKAGE = new URL('../src/assets/StickMUD.mpackage', import.meta.url);
+// Vite copies this folder into the build as it is. It is the same in each
+// release, so that a tab that was open before a release still finds it.
+const PICTURES = new URL('../public/art/', import.meta.url);
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -31,16 +41,34 @@ if (process.argv.includes('--latest')) {
     await writeFile(PIN, JSON.stringify(pin, null, 2) + '\n');
 }
 
-const current = await readFile(PACKAGE).catch(() => null);
-if (current && sha256(current) === pin.sha256) {
+let bytes = await readFile(RELEASED).catch(() => null);
+if (bytes && sha256(bytes) === pin.sha256) {
     console.log(`Interface ${pin.version} is already here.`);
 } else {
     const url = `https://github.com/${REPO}/releases/download/${pin.version}/StickMUD.mpackage`;
-    const bytes = Buffer.from(await (await get(url)).arrayBuffer());
+    bytes = Buffer.from(await (await get(url)).arrayBuffer());
     const actual = sha256(bytes);
     if (actual !== pin.sha256) {
         throw new Error(`${url} has SHA-256 ${actual}, but interface.json pins ${pin.sha256}`);
     }
-    await writeFile(PACKAGE, bytes);
+    await mkdir(new URL('.', RELEASED), { recursive: true });
+    await writeFile(RELEASED, bytes);
     console.log(`Fetched interface ${pin.version}.`);
 }
+
+const files = Object.entries(unzipSync(bytes)).filter(([name]) => !name.endsWith('/'));
+const isArt = ([name]) => name.startsWith('art/');
+const art = files.filter(isArt);
+const hash = createHash('sha256');
+for (const [name, content] of art) hash.update(`${name}\n${content.length}\n`).update(content);
+
+await rm(PICTURES, { recursive: true, force: true });
+for (const [name, content] of art) {
+    const file = new URL(name.slice('art/'.length), PICTURES);
+    await mkdir(new URL('.', file), { recursive: true });
+    await writeFile(file, content);
+}
+const kept = Object.fromEntries(files.filter(file => !isArt(file)));
+kept['art/from.txt'] = new TextEncoder().encode(`art/\n${hash.digest('hex').slice(0, 8)}\n`);
+// A fixed date, so the same release always gives the same file.
+await writeFile(PACKAGE, zipSync(kept, { level: 9, mtime: new Date(2026, 0, 1) }));

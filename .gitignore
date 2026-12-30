@@ -1,5 +1,7 @@
 node_modules/
 dist/
 test-results/
-# Downloaded by tools/fetch-interface.mjs, at the version interface.json pins.
+# Made by tools/fetch-interface.mjs from the version interface.json pins.
+.interface/
+public/art/
 src/assets/StickMUD.mpackage
