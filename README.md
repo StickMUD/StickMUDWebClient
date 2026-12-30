@@ -36,6 +36,7 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | `src/site.ts` | The website pages the client links to |
 | `src/waiting.ts` | The provider sign-in that waits for the player |
 | `src/app.tsx`, `src/bridge.ts` | Mudlet Web, and how the sign-in page reaches it |
+| `src/profile.ts` | Which profile a tab plays in |
 | `src/client.css` | Small changes to Mudlet Web's own look |
 | `.env`, `.env.development`, `.env.staging` | The game addresses |
 | `patches/` | Fixes to Mudlet Web that aren't in a release yet |
@@ -105,6 +106,10 @@ A provider's button connects to the game and sends the provider's id with no pas
 A phone drops the game's connection while the provider's page is open, and may unload this page too. So the game sends a code with the address (`resume` in `Char.Login.URL`), and the client keeps it in the tab's `sessionStorage`. When the player comes back, the client connects again and sends the code, and the game goes on with the same sign-in. If the old connection looks open, the client first asks for an answer and waits four seconds for it. The code signs in whoever holds it. It works once, for ten minutes, and the client forgets it as soon as the sign-in ends, the player types something, or the player picks another way to sign in. A game that sends no code leaves the player to start again, as before.
 
 The list in `src/providers.ts` is written by hand. When a provider is added to the game or removed from it, change the list, add its logo in `src/ProviderLogo.tsx`, and publish a new build. A button for a provider the game has switched off leads to the game's own menu.
+
+## Several characters at once
+
+A player can open the client in several tabs and play a character in each. Mudlet Web opens a profile in one tab at a time, so each tab takes the first profile that no other tab has open: "Age of Elements", then "Age of Elements 2" and so on. Settings, layout, chat and map belong to the profile, not to the character. A new profile starts with the defaults.
 
 ## Passwords
 
