@@ -101,15 +101,16 @@ test('the password is gone after signing in and closing the profile', async ({ p
     await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
 });
 
-// Signs in as a new player and waits for the interface.
-async function play(page: Page) {
-    const { dialed, errors } = await fakeGame(page);
+// Signs in as a new player on a loaded page and waits for the interface.
+async function enter(page: Page, { dialed, errors }: Awaited<ReturnType<typeof fakeGame>>) {
     await page.getByRole('button', { name: 'Show me the choices' }).click();
     await expect.poll(() => dialed.length).toBe(1);
     await expect(page.getByText('Not signed in').first()).toBeVisible();
     const name = (await page.title()).match(/Age of Elements( \d+)?/)![0];
     return { name, errors };
 }
+
+const play = async (page: Page) => enter(page, await fakeGame(page));
 
 test('each tab plays in a profile of its own', async ({ page, context }) => {
     const first = await play(page);
@@ -120,7 +121,7 @@ test('each tab plays in a profile of its own', async ({ page, context }) => {
     const thirdTab = await context.newPage();
     const third = await play(thirdTab);
     expect(third.name).toBe('Age of Elements 3');
-    // The first profile is free again, and so is the next tab's.
+    // The first profile is free again, so the next tab takes it.
     await page.close();
     const fourth = await play(await context.newPage());
     expect(fourth.name).toBe('Age of Elements');
@@ -129,15 +130,16 @@ test('each tab plays in a profile of its own', async ({ page, context }) => {
 
 // Two windows side by side: neither is ever hidden, which is when Mudlet Web would save its list at once.
 for (const returning of [false, true]) {
-    test(`two windows that sign in together keep both profiles, for a ${returning ? 'returning' : 'new'} player`, async ({ page, context }) => {
+    test(`two windows open side by side keep both profiles, for a ${returning ? 'returning' : 'new'} player`, async ({ page, context }) => {
         if (returning) {
             await play(page);
             await page.goto('about:blank');
         }
         const other = await context.newPage();
-        await Promise.all([page.goto('/'), other.goto('/')]);
-        await play(page);
-        const second = await play(other);
+        // Both load before either signs in, so the second read its list without the first one's profile.
+        const [game, otherGame] = [await fakeGame(page), await fakeGame(other)];
+        await enter(page, game);
+        const second = await enter(other, otherGame);
         const lua = async (tab: Page, code: string) => {
             const input = tab.getByPlaceholder('Enter command…').first();
             await input.fill(`lua ${code}`);
@@ -179,6 +181,7 @@ test('a second tab signs in by name, by provider and after closing its profile',
     const profiles = await tab.evaluate(async () => (await navigator.locks.query()).held!
         .filter(lock => lock.name!.startsWith('mudlet:profile:')).length);
     expect(profiles).toBe(2);
+    await expect(tab).toHaveTitle(/Age of Elements 2/);
 });
 
 test('the name and password are a step of their own, with two ways back', async ({ page }) => {
