@@ -7,8 +7,8 @@ const LOCK = 'mudlet:profile:';
 
 /**
  * Whether another tab has the profile open. A page that the player has left
- * can still hold its lock, because browsers keep it for the Back button. They
- * drop that page only when the lock is asked for, so a list of locks won't do.
+ * can still hold its lock, because browsers keep it for the Back button. Asking
+ * for the lock makes them drop that page. A list of locks would still show it.
  */
 const isOpen = (id: string) => navigator.locks
     .request(LOCK + id, { signal: AbortSignal.timeout(500) }, () => false)
