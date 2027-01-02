@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { unzipSync, zipSync } from 'fflate';
+import { fetchPinned, get } from './release.mjs';
 
 const REPO = 'StickMUD/StickMUDMudletGUI';
 const PIN = new URL('../interface.json', import.meta.url);
@@ -20,14 +21,6 @@ const PACKAGE = new URL('../src/assets/StickMUD.mpackage', import.meta.url);
 // Vite copies this folder into the build as it is. It is the same in each
 // release, so that a tab that was open before a release still finds it.
 const PICTURES = new URL('../public/art/', import.meta.url);
-
-const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-
-async function get(url) {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
-    return response;
-}
 
 let pin = JSON.parse(await readFile(PIN, 'utf8'));
 
@@ -41,20 +34,7 @@ if (process.argv.includes('--latest')) {
     await writeFile(PIN, JSON.stringify(pin, null, 2) + '\n');
 }
 
-let bytes = await readFile(RELEASED).catch(() => null);
-if (bytes && sha256(bytes) === pin.sha256) {
-    console.log(`Interface ${pin.version} is already here.`);
-} else {
-    const url = `https://github.com/${REPO}/releases/download/${pin.version}/StickMUD.mpackage`;
-    bytes = Buffer.from(await (await get(url)).arrayBuffer());
-    const actual = sha256(bytes);
-    if (actual !== pin.sha256) {
-        throw new Error(`${url} has SHA-256 ${actual}, but interface.json pins ${pin.sha256}`);
-    }
-    await mkdir(new URL('.', RELEASED), { recursive: true });
-    await writeFile(RELEASED, bytes);
-    console.log(`Fetched interface ${pin.version}.`);
-}
+const bytes = await fetchPinned({ repo: REPO, pin, asset: 'StickMUD.mpackage', cache: RELEASED });
 
 const files = Object.entries(unzipSync(bytes)).filter(([name]) => !name.endsWith('/'));
 const isArt = ([name]) => name.startsWith('art/');
