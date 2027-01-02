@@ -41,6 +41,7 @@ VITE_GAME_URL=ws://127.0.0.1:7690/ws npm run dev
 | `.env`, `.env.development`, `.env.staging` | The game addresses |
 | `patches/` | Fixes to Mudlet Web that aren't in a release yet |
 | `interface.json` | The version and hash of the interface package the build carries |
+| `beipmu.json` | The version and hash of the page for BeipMU |
 | `src/interface.ts` | How the client loads that package, and where its pictures are |
 
 ## The interface package
@@ -59,6 +60,10 @@ Commit the changed `interface.json`. Players get the new interface the next time
 Four fifths of the package are pictures, such as race portraits and the looks of supporters. Few players see most of them. So `tools/fetch-interface.mjs` takes them out of the copy and puts them in `public/art/`. The interface downloads each one when it first shows it, and the profile keeps it. For that it needs the address of the site, which `src/interface.ts` hands it in a package of one line, `StickMUD-site`. This works with interface 147 and later.
 
 The client declines the game's own offer of the interface (`allowMudPackageInstall: false`). Accepting it would remove the bundled copy and download it again through a public proxy.
+
+## The page for BeipMU
+
+[BeipMU](https://beipdev.github.io/BeipMU/) is a client for Windows that can show a web page beside the game's text. The game has it open `/beipmu/` on this site, a page with StickMUD's panels. It shares nothing with the browser client but the site, and comes from [StickMUDMudForgeGUI](https://github.com/StickMUD/StickMUDMudForgeGUI), whose README says how to release it. The build fetches the version in `beipmu.json` and checks its hash. To move to a new one, change both there.
 
 ## Loading
 

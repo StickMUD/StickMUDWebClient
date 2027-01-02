@@ -1,7 +1,9 @@
 node_modules/
 dist/
 test-results/
-# Made by tools/fetch-interface.mjs from the version interface.json pins.
+# Made by tools/fetch-interface.mjs and tools/fetch-beipmu.mjs from the versions
+# that interface.json and beipmu.json pin.
 .interface/
 public/art/
+public/beipmu/
 src/assets/StickMUD.mpackage
